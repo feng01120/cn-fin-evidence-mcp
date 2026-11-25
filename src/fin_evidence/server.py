@@ -3,23 +3,20 @@
 
 import inspect
 import math
-import os
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from mcp.server.fastmcp import FastMCP
 
+from .paths import resolve_data_dir
 from .store import (append_audit, find_fact, find_fact_by_metric,
                     find_sina_fact, find_structured_fact, list_datasets, load_dataset)
 from .subject import evaluate_fact
 from .structured import UNIT_FACTORS
 from . import review
 
-_REPO_DATA = Path(__file__).resolve().parents[2] / 'data'
-_DEMO_DATA = Path(__file__).resolve().parent / 'demo_data'
-_DEFAULT_DATA = _REPO_DATA if _REPO_DATA.exists() else _DEMO_DATA
-BASE = Path(os.environ.get('FIN_EVIDENCE_DATA', '').strip() or _DEFAULT_DATA)
+BASE = resolve_data_dir()
 mcp = FastMCP('cn-fin-evidence')
 
 CODE_RE = re.compile(r'^\d{6}$')
@@ -50,6 +47,8 @@ def _load(code: str, period: str, announce_date: str = ''):
         return None, _err('INVALID_PERIOD', 'period 必须是 4 位年份、YYYY-MM-DD 或 YYYYQn', period=period)
     if announce_date and not DATE_RE.fullmatch(str(announce_date)):
         return None, _err('INVALID_ANNOUNCE_DATE', 'announce_date 必须是 YYYY-MM-DD', announce_date=announce_date)
+    if not Path(BASE).is_dir():
+        return None, _err('DATA_DIR_NOT_FOUND', '数据目录不存在或不是目录', data_dir=str(BASE))
     try:
         return load_dataset(BASE, code, period, announce_date), None
     except FileNotFoundError as e:
@@ -146,6 +145,8 @@ def list_companies(**kwargs) -> Dict[str, Any]:
     """列出已收录的公司、报告期、公告日与证据等级。只返回元信息，不返回财务数据。"""
     if kwargs:
         return _err('INVALID_ARGUMENT', 'list_companies 不接受参数', arguments=sorted(kwargs))
+    if not Path(BASE).is_dir():
+        return _err('DATA_DIR_NOT_FOUND', '数据目录不存在或不是目录', data_dir=str(BASE))
     rows = list_datasets(BASE)
     _audit('list_companies', {}, 'ok')
     return {'data': rows, 'evidence': [],
@@ -253,6 +254,8 @@ def get_evidence(evidence_id: str = '', stock_code: str = '', period: str = '',
         code, per = parts[0], parts[1]
         ds, err = _load(code, per)
         if err:
+            if err['error']['code'] == 'DATA_DIR_NOT_FOUND':
+                return err
             return _err('EVIDENCE_NOT_FOUND', '证据编号不存在或数据集缺失', evidence_id=evidence_id)
         fact = find_fact(ds, evidence_id)
         if not fact:

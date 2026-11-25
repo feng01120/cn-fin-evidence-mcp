@@ -49,7 +49,7 @@
 ## 当前落地（v0.2.4 试点）
 
 - 20 家非金融公司 × 2023–2025 年，60 个数据集；全部 `verified`、`quality_gate=pass`；5 个数据集 `cross_source_gate=pass_with_restatement`（10 个已复核真实追溯），其余 55 个 `pass`，fail 0。
-- 2,016 条 facts、8,352 条 rows；60 份年报 PDF；70 项契约测试。
+- 2,016 条 facts、8,352 条 rows；60 份年报 PDF；76 项契约测试。
 - 验收：随机 20 条证据 20/20 命中；4 项硬勾稽 240/240 pass；行级审计 0 error / 75 warning；`material_failure_count=0`、`reviewed_material_count=10`；`acceptance=true`。
 - structured：60/60 数据集、1,200 指标；1,123 一致、46 追溯、10 重大追溯（已复核，`pass_with_restatement`）、21 无法核对；普通条目无页码证据只作 warning。
 - 第二源：60/60 数据集、2,040 指标；1,960 一致、45 追溯、10 重大追溯（已复核）、25 无 verified、0 无对应；`verified_isolated=0`。

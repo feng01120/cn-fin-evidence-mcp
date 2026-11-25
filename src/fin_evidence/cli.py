@@ -4,14 +4,23 @@
 import argparse
 import json
 import os
-from pathlib import Path
 
 from .doctor import build_report
 from .extract import build_dataset, snippet_hit_rate
 from .mapping import METRICS, REQUIRED_METRICS
 from .models import Company
+from .paths import data_dir_error, resolve_data_dir
 from .ratios import compute_ratios, run_checks
 from .store import list_datasets, load_dataset, save_dataset
+
+
+def _data_dir(args):
+    return resolve_data_dir(getattr(args, 'data', None))
+
+
+def _print_data_error(path):
+    print(json.dumps(data_dir_error(path), ensure_ascii=False, indent=2))
+    return 2
 
 
 def cmd_build(args):
@@ -47,7 +56,7 @@ def cmd_build(args):
         meta.quality_gate = 'warning'
     else:
         meta.quality_gate = 'pass'
-    out = save_dataset(Path(args.data), facts, rows, meta, ratios, checks)
+    out = save_dataset(_data_dir(args), facts, rows, meta, ratios, checks)
     fails = [c for c in checks if c.status == 'fail']
     print(json.dumps({
         'dataset': str(out), 'facts': len(facts), 'rows': len(rows), 'ratios': len(ratios),
@@ -63,7 +72,10 @@ def cmd_build(args):
 
 
 def cmd_inspect(args):
-    ds = load_dataset(Path(args.data), args.code, args.period)
+    data_dir = _data_dir(args)
+    if not data_dir.is_dir():
+        return _print_data_error(data_dir)
+    ds = load_dataset(data_dir, args.code, args.period)
     for f in ds['facts']:
         print('%-28s %-22s %18s  第%s页  %s' % (
             f['metric'], f['metric_name'],
@@ -78,11 +90,14 @@ def cmd_inspect(args):
 
 
 def cmd_list(args):
-    print(json.dumps(list_datasets(Path(args.data)), ensure_ascii=False, indent=2))
+    data_dir = _data_dir(args)
+    if not data_dir.is_dir():
+        return _print_data_error(data_dir)
+    print(json.dumps(list_datasets(data_dir), ensure_ascii=False, indent=2))
 
 
 def cmd_doctor(args):
-    report = build_report(Path(args.data))
+    report = build_report(_data_dir(args))
     print(json.dumps(report, ensure_ascii=False, indent=2))
     code = (report.get('error') or {}).get('code')
     return 2 if code == 'DATA_DIR_NOT_FOUND' else (1 if code else 0)
@@ -94,16 +109,18 @@ def cmd_demo(args):
 
 
 def cmd_serve(args):
-    data_path = Path(args.data)
-    if data_path.exists():
-        os.environ['FIN_EVIDENCE_DATA'] = str(data_path.resolve())
+    data_path = _data_dir(args)
+    if not data_path.is_dir():
+        return _print_data_error(data_path)
+    os.environ['FIN_EVIDENCE_DATA'] = str(data_path)
     from .server import main
     main()
 
 
 def main():
     ap = argparse.ArgumentParser(prog='fin-evidence', description='A 股财报证据链 MCP')
-    ap.add_argument('--data', default='data', help='数据集目录，默认 ./data')
+    ap.add_argument('--data', default=None,
+                    help='数据集目录；默认仓库 data/，也可用 FIN_EVIDENCE_DATA 指定')
     sub = ap.add_subparsers(dest='cmd', required=True)
 
     b = sub.add_parser('build', help='从年报 PDF 构建数据集')

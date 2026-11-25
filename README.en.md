@@ -40,7 +40,7 @@ The demo shows the original 2025 total-assets value of China Shenhua (601088), a
 - 20 non-financial A-share companies, 2023–2025, 60 datasets.
 - 2,016 verified facts, 8,352 statement rows, 34 metric definitions, 9 ratios.
 - Audit result: **0 errors / 75 known warnings**; acceptance `true`.
-- Tests: **70 / 70 passed**.
+- Tests: **76 / 76 passed**.
 - Ten material restatement differences reviewed one by one: **10/10 confirmed true restatements, 0 extraction errors**.
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored.
@@ -54,6 +54,8 @@ fin-evidence --data data doctor
 ```
 
 Exit code 0 means the data directory, datasets, PDFs and key dependencies are all visible. The output includes the Python version, package version, dataset count, PDF count and versions of `mcp` / `pymupdf` / `pydantic` / `requests`. If the data directory is missing, the command exits with code 2 and returns `error.code=DATA_DIR_NOT_FOUND`.
+
+Data directory resolution: empty `--data` or `FIN_EVIDENCE_DATA` falls back to the repository `data/` directory or the packaged `demo_data`; relative paths resolve against the repository root; absolute paths stay unchanged; an explicit missing directory returns `DATA_DIR_NOT_FOUND` without loading any dataset.
 
 ## MCP client configuration
 
