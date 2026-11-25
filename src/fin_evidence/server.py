@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """MCP Server：只读、结构化、每个数字都附带证据。"""
 
+import inspect
 import math
 import os
 import re
@@ -34,6 +35,12 @@ def _err(code: str, message: str, status: str = 'fail', **extra) -> Dict[str, An
         'quality': {'status': status},
         'error': {'code': code, 'message': message, **extra},
     }
+
+
+def _zero_arg_tool(fn):
+    """对外保持零参数 schema，同时让函数在单元层接住多余参数。"""
+    fn.__signature__ = inspect.Signature()
+    return fn
 
 
 def _load(code: str, period: str, announce_date: str = ''):
@@ -134,8 +141,11 @@ def _evidence_block(fact: Dict[str, Any]) -> list:
 
 
 @mcp.tool()
-def list_companies() -> Dict[str, Any]:
+@_zero_arg_tool
+def list_companies(**kwargs) -> Dict[str, Any]:
     """列出已收录的公司、报告期、公告日与证据等级。只返回元信息，不返回财务数据。"""
+    if kwargs:
+        return _err('INVALID_ARGUMENT', 'list_companies 不接受参数', arguments=sorted(kwargs))
     rows = list_datasets(BASE)
     _audit('list_companies', {}, 'ok')
     return {'data': rows, 'evidence': [],
