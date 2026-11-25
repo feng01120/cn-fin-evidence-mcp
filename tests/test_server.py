@@ -106,7 +106,7 @@ class TestServer(unittest.TestCase):
 
     def test_invalid_cursor_refuses(self):
         r = srv.get_statement('600519', '2025', cursor='abc')
-        self.assertEqual(r['error']['code'], 'INVALID_CURSOR')
+        self.assertEqual(r['error']['code'], 'CURSOR_INVALID')
 
     def test_invalid_limit_refuses(self):
         r = srv.get_statement('600519', '2025', limit='abc')

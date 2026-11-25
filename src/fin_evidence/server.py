@@ -22,6 +22,8 @@ mcp = FastMCP('cn-fin-evidence')
 CODE_RE = re.compile(r'^\d{6}$')
 PERIOD_RE = re.compile(r'^\d{4}(?:-\d{2}-\d{2}|Q[1-4])?$')
 DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+PAGE_LIMIT_MAX = 200
+CURSOR_RE = re.compile(r'0|[1-9][0-9]*')
 
 
 def _err(code: str, message: str, status: str = 'fail', **extra) -> Dict[str, Any]:
@@ -171,18 +173,28 @@ def get_statement(stock_code: str, period: str, statement: str = '合并资产�
     allowed = {'合并资产负债表', '合并利润表', '合并现金流量表'}
     if statement not in allowed:
         return _err('INVALID_STATEMENT', 'statement 必须是：%s' % '、'.join(sorted(allowed)))
-    if cursor and not cursor.isdigit():
-        return _err('INVALID_CURSOR', 'cursor 必须是上一页返回的非负整数字符串', cursor=cursor)
+    cursor_given = cursor is not None and cursor != ''
+    start = 0
+    if cursor_given:
+        if not isinstance(cursor, str) or not CURSOR_RE.fullmatch(cursor):
+            return _err('CURSOR_INVALID', 'cursor 必须是上一页返回的非负整数字符串', cursor=cursor)
+        try:
+            start = int(cursor)
+        except ValueError:
+            return _err('CURSOR_INVALID', 'cursor 数值超出可解析范围', cursor=cursor)
     try:
         limit_i = int(limit)
     except (TypeError, ValueError):
         return _err('INVALID_LIMIT', 'limit 必须是整数', limit=limit)
+    if limit_i < 1:
+        return _err('INVALID_LIMIT', 'limit 必须是 1–%d 的整数' % PAGE_LIMIT_MAX, limit=limit)
     rows = [r for r in ds['rows'] if r.get('statement') == statement]
     if items.strip():
         keys = [k.strip() for k in items.split(',') if k.strip()]
         rows = [r for r in rows if any(k in r.get('item', '') for k in keys)]
-    start = int(cursor) if cursor else 0
-    limit = max(1, min(limit_i, 200))
+    if cursor_given and start >= len(rows):
+        return _err('CURSOR_INVALID', 'cursor 超出当前结果范围', cursor=cursor, total=len(rows))
+    limit = min(limit_i, PAGE_LIMIT_MAX)
     page = rows[start:start + limit]
     nxt = str(start + limit) if start + limit < len(rows) else ''
     _audit('get_statement', {'stock_code': stock_code, 'period': period, 'statement': statement,

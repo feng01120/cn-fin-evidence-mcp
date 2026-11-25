@@ -64,7 +64,7 @@ class TestToolContracts(unittest.TestCase):
             (('600519', '2025', 'bad'), 'INVALID_STATEMENT'),
             (('60051', '2025'), 'INVALID_CODE'),
             (('600519', '2025-13'), 'INVALID_PERIOD'),
-            (('600519', '2025', '合并资产负债表', '', 'abc'), 'INVALID_CURSOR'),
+            (('600519', '2025', '合并资产负债表', '', 'abc'), 'CURSOR_INVALID'),
         ]
         for args, code in cases:
             with self.subTest(args=args):

@@ -40,7 +40,7 @@
 - 只读，不提供写操作。
 - 按报表/维度拆分工具，不提供 `query_financials(任意问题)` 这类万能入口。
 - `outputSchema` 统一为 `data` / `evidence` / `meta` / `quality`。
-- 单次返回有行数与字符上限，长表用 cursor 分页。
+- `get_statement` 单页最多返回 200 行；`next_cursor` 是当前结果集的非负整数偏移，末页为空字符串；格式非法、带前导零、非字符串或越界均返回 `CURSOR_INVALID`，不抛异常。
 - 行级 `get_statement` 只返回能在对应页命中科目名与数值的行；否则不写入。
 - `get_evidence` / `verify_fact` 才允许使用 structured fallback（东方财富优先、新浪第二）；返回时必须标注 `evidence_level=structured`、`source_provider`，且 `quality` 为 warning 或 fail。
 - `get_source_comparison` 并排返回 verified / 东方财富 / 新浪三源值与差异；三源不一致不自动改写任何一方。
@@ -49,7 +49,7 @@
 ## 当前落地（v0.2.4 试点）
 
 - 20 家非金融公司 × 2023–2025 年，60 个数据集；全部 `verified`、`quality_gate=pass`；5 个数据集 `cross_source_gate=pass_with_restatement`（10 个已复核真实追溯），其余 55 个 `pass`，fail 0。
-- 2,016 条 facts、8,352 条 rows；60 份年报 PDF；76 项契约测试。
+- 2,016 条 facts、8,352 条 rows；60 份年报 PDF；79 项契约测试。
 - wheel 内置 2 家公司 / 6 个数据集 demo 与 `material_review.json`；CI 的 `wheel-demo` 作业在隔离 venv 中验证 demo、已复核重述识别与 `pip check`。
 - 验收：随机 20 条证据 20/20 命中；4 项硬勾稽 240/240 pass；行级审计 0 error / 75 warning；`material_failure_count=0`、`reviewed_material_count=10`；`acceptance=true`。
 - structured：60/60 数据集、1,200 指标；1,123 一致、46 追溯、10 重大追溯（已复核，`pass_with_restatement`）、21 无法核对；普通条目无页码证据只作 warning。
