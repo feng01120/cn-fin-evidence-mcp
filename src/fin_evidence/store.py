@@ -2,6 +2,7 @@
 """本地数据集读写与审计日志。"""
 
 import json
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -225,6 +226,41 @@ def load_dataset(base: Path, code: str, period: str, announce_date: str = '') ->
         'second_source': sina_comparison,
         'dir': str(d),
     }
+
+
+def count_datasets(base: Path) -> int:
+    """只统计数据集的去重数量，不加载 structured/sina/review。"""
+    base = Path(base)
+    if not base.is_dir():
+        return 0
+    records = set()
+
+    def add(meta_path: Path, fallback_code: str):
+        meta = _read(meta_path, None)
+        if not meta:
+            return
+        code = meta.get('company', {}).get('code', fallback_code)
+        report_date = meta.get('report_date') or normalize_report_date(meta.get('period', ''))
+        records.add((code, report_date))
+
+    for company in os.scandir(base):
+        if (not company.is_dir() or company.name == 'raw'
+                or company.name.startswith('_')):
+            continue
+        for report in os.scandir(company.path):
+            if not report.is_dir():
+                continue
+            meta_path = Path(report.path) / 'meta.json'
+            if meta_path.is_file():
+                add(meta_path, company.name)
+                continue
+            for announce in os.scandir(report.path):
+                if not announce.is_dir():
+                    continue
+                meta_path = Path(announce.path) / 'meta.json'
+                if meta_path.is_file():
+                    add(meta_path, company.name)
+    return len(records)
 
 
 def list_datasets(base: Path) -> List[Dict[str, Any]]:

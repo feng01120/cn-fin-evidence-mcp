@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 
+from .doctor import build_report
 from .extract import build_dataset, snippet_hit_rate
 from .mapping import METRICS, REQUIRED_METRICS
 from .models import Company
@@ -80,6 +81,13 @@ def cmd_list(args):
     print(json.dumps(list_datasets(Path(args.data)), ensure_ascii=False, indent=2))
 
 
+def cmd_doctor(args):
+    report = build_report(Path(args.data))
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    code = (report.get('error') or {}).get('code')
+    return 2 if code == 'DATA_DIR_NOT_FOUND' else (1 if code else 0)
+
+
 def cmd_demo(args):
     from .demo import main as demo_main
     return demo_main()
@@ -116,6 +124,9 @@ def main():
 
     l = sub.add_parser('list', help='列出数据集')
     l.set_defaults(func=cmd_list)
+
+    doc = sub.add_parser('doctor', help='环境自检：数据目录、数据集、PDF 与依赖版本')
+    doc.set_defaults(func=cmd_doctor)
 
     d = sub.add_parser('demo', help='30 秒证据链演示（无需 PDF）')
     d.set_defaults(func=cmd_demo)
