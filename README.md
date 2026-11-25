@@ -74,6 +74,12 @@ python3 scripts/verify_all.py
 
 依次运行编译检查、76 项单元/契约测试、数据审计、20 条证据验收、MCP stdio 冒烟；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
 
+wheel 内置 demo 完整性守卫：构建 wheel，在无仓库 `data/` 的临时 venv 中安装，检查 `material_review.json`、`pip check`、`fin-evidence demo` 与已复核重述识别：
+
+```bash
+python3 scripts/verify_wheel_demo.py
+```
+
 也可以单独运行：
 
 ```bash

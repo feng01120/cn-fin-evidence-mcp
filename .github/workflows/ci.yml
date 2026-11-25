@@ -35,3 +35,14 @@ jobs:
         run: fin-evidence --data data demo > /tmp/demo.txt && grep -q "pass_with_restatement" /tmp/demo.txt
       - name: MCP stdio smoke
         run: python scripts/smoke_mcp.py
+
+  wheel-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Wheel demo guard
+        run: python scripts/verify_wheel_demo.py

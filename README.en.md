@@ -45,6 +45,20 @@ The demo shows the original 2025 total-assets value of China Shenhua (601088), a
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored.
 
+## Reproducible verification
+
+Run the full gate:
+
+```bash
+python3 scripts/verify_all.py
+```
+
+Run the wheel demo guard (builds a wheel, installs it into a temporary venv without the repository `data/`, runs `pip check`, the demo, and a reviewed-restatement `verify_fact`):
+
+```bash
+python3 scripts/verify_wheel_demo.py
+```
+
 ## Troubleshooting
 
 Run the environment self-check first:
