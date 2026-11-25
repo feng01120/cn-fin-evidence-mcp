@@ -66,6 +66,16 @@ fin-evidence --data data demo
 
 ## 当前验收结果（可复跑）
 
+一键完整验收：
+
+```bash
+python3 scripts/verify_all.py
+```
+
+依次运行编译检查、52 项单元/契约测试、数据审计、20 条证据验收、MCP stdio 冒烟；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
+
+也可以单独运行：
+
 ```bash
 PYTHONPATH=src python scripts/audit_data.py
 PYTHONPATH=src python scripts/accept_20.py

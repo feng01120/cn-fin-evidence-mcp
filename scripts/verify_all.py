@@ -1,0 +1,64 @@
+# -*- coding: utf-8 -*-
+"""完整验收入口：编译 → 单元测试 → 数据审计 → 20 条证据验收 → MCP stdio 冒烟。
+
+任一步失败立即停止，返回该步退出码；全部通过时打印每一步 PASS 与总耗时。
+"""
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / 'src'
+
+
+def step_env():
+    env = os.environ.copy()
+    current = env.get('PYTHONPATH')
+    env['PYTHONPATH'] = str(SRC) if not current else str(SRC) + os.pathsep + current
+    return env
+
+
+STEPS = [
+    ('compile', '编译检查', [sys.executable, '-m', 'compileall', '-q', 'src', 'scripts', 'tests']),
+    ('test', '单元测试', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v']),
+    ('audit', '数据审计', [sys.executable, 'scripts/audit_data.py']),
+    ('acceptance', '20 条证据验收', [sys.executable, 'scripts/accept_20.py']),
+    ('mcp_smoke', 'MCP stdio 冒烟', [sys.executable, 'scripts/smoke_mcp.py']),
+]
+
+
+def tail(text, limit=3000):
+    text = (text or '').strip()
+    return text[-limit:] if len(text) > limit else text
+
+
+def main():
+    total_start = time.time()
+    print('repo: %s' % ROOT)
+    for index, (name, label, command) in enumerate(STEPS, 1):
+        print('[%d/%d] %s: %s ... ' % (index, len(STEPS), name, label), end='', flush=True)
+        start = time.time()
+        proc = subprocess.run(
+            command,
+            cwd=str(ROOT),
+            env=step_env(),
+            text=True,
+            capture_output=True,
+        )
+        elapsed = time.time() - start
+        if proc.returncode != 0:
+            print('FAIL (%.1fs, exit=%d)' % (elapsed, proc.returncode))
+            output = tail((proc.stdout or '') + '\n' + (proc.stderr or ''))
+            if output:
+                print(output)
+            print('FAILED at %s; total %.1fs' % (name, time.time() - total_start))
+            return proc.returncode or 1
+        print('PASS (%.1fs)' % elapsed)
+    print('ALL PASS in %.1fs' % (time.time() - total_start))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
