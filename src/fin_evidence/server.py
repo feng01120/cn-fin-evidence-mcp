@@ -41,7 +41,8 @@ def _err(code: str, message: str, status: str = 'fail', **extra) -> Dict[str, An
 
 def _zero_arg_tool(fn):
     """对外保持零参数 schema，同时让函数在单元层接住多余参数。"""
-    fn.__signature__ = inspect.Signature()
+    # 保留返回注解，FastMCP 才会生成 outputSchema 并返回 structuredContent。
+    fn.__signature__ = inspect.Signature(parameters=[], return_annotation=Dict[str, Any])
     return fn
 
 

@@ -167,6 +167,16 @@ class TestToolContracts(unittest.TestCase):
         })
         self.assertEqual(by_name['list_companies'].inputSchema['properties'], {})
 
+    def test_all_seven_tools_expose_structured_output_schema(self):
+        tools = asyncio.run(srv.mcp.list_tools())
+        for tool in tools:
+            with self.subTest(tool=tool.name):
+                self.assertIsNotNone(tool.outputSchema)
+                self.assertEqual(set(tool.outputSchema['properties']), {'result'})
+        by_name = {t.name: t for t in tools}
+        # list_companies 是零参数工具，也必须保留返回注解，否则 FastMCP 不返回 structuredContent。
+        self.assertIn('list_companiesOutput', by_name['list_companies'].outputSchema['title'])
+
 
 if __name__ == '__main__':
     unittest.main()

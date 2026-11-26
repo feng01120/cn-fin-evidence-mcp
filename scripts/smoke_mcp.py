@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""MCP stdio 冒烟测试：initialize -> tools/list -> get_evidence -> verify_fact。
+"""MCP stdio 冒烟：initialize -> tools/list -> 逐个调用 7 个工具 -> 非法输入。
 
-优先使用已安装的 `fin-evidence` 命令；没有时退回 `python -m fin_evidence.server`。
+冒烟必须走真实 stdio 协议，并从 `structuredContent` 解析四个区块，
+不能靠搜索返回文本里的字符串来判断工具是否可用。
 """
 import argparse
 import json
@@ -14,6 +15,33 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+EXPECTED_TOOLS = (
+    'list_companies', 'get_statement', 'get_ratio', 'get_evidence',
+    'verify_fact', 'get_source_comparison', 'get_quality_report',
+)
+BLOCKS = ('data', 'evidence', 'meta', 'quality')
+TOOL_CALLS = (
+    ('list_companies', {}),
+    ('get_statement', {'stock_code': '601088', 'period': '2025', 'limit': 3}),
+    ('get_ratio', {'stock_code': '600519', 'period': '2025', 'ratio': '毛利率'}),
+    ('get_evidence', {'stock_code': '601088', 'period': '2025',
+                      'metric': 'total_assets'}),
+    ('verify_fact', {'stock_code': '601088', 'period': '2025',
+                     'metric': 'total_assets', 'claimed_value': 903830}),
+    ('get_source_comparison', {'stock_code': '601088', 'period': '2025',
+                               'metric': 'total_assets'}),
+    ('get_quality_report', {'stock_code': '601088', 'period': '2025'}),
+)
+
+
+class SmokeError(RuntimeError):
+    def __init__(self, tool, message):
+        super().__init__(message)
+        self.tool = tool
+        self.message = message
+
+    def __str__(self):
+        return '[%s] %s' % (self.tool, self.message)
 
 
 def project_version():
@@ -30,34 +58,146 @@ def send(proc, payload):
     proc.stdin.flush()
 
 
-def read_one(proc, timeout=8):
+def read_one(proc, expected_id, tool, timeout=8):
+    """读取一条 JSON-RPC 响应；保留工具名，失败时能指出是哪个调用。"""
     deadline = time.time() + timeout
     while time.time() < deadline:
         line = proc.stdout.readline()
         if line:
             line = line.strip()
-            if line:
-                try:
-                    return json.loads(line)
-                except json.JSONDecodeError:
-                    continue
+            if not line:
+                continue
+            try:
+                response = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(response, dict):
+                raise SmokeError(tool, 'stdout 出现非对象 JSON: %r' % response)
+            if response.get('id') != expected_id:
+                if response.get('id') is None and 'method' in response:
+                    continue  # server 通知，不是本次响应
+                raise SmokeError(tool, 'JSON-RPC 响应 id 不匹配: %r' % response.get('id'))
+            return response
         if proc.poll() is not None:
-            raise RuntimeError('server exited: %s' % (proc.stderr.read()[-2000:]))
-    raise TimeoutError('no JSON-RPC response')
+            stderr = proc.stderr.read()[-3000:]
+            raise SmokeError(tool, 'server 提前退出: %s' % stderr)
+    raise SmokeError(tool, '等待 JSON-RPC 响应超时（%ss）' % timeout)
 
 
-def call(proc, msg_id, method, params=None):
+def call(proc, msg_id, method, params=None, tool='tools/list'):
     payload = {'jsonrpc': '2.0', 'id': msg_id, 'method': method}
     if params is not None:
         payload['params'] = params
     send(proc, payload)
-    return read_one(proc)
+    response = read_one(proc, msg_id, tool)
+    if 'error' in response:
+        raise SmokeError(tool, 'JSON-RPC error: %s'
+                         % json.dumps(response['error'], ensure_ascii=False))
+    result = response.get('result')
+    if not isinstance(result, dict):
+        raise SmokeError(tool, 'JSON-RPC result 不是对象: %r' % result)
+    return result
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--data', default=str(ROOT / 'data'))
-    args = parser.parse_args()
+def envelope(tool, result):
+    """从 tools/call 的 structuredContent 取出统一四区块信封。"""
+    if result.get('isError') is True:
+        raise SmokeError(tool, '工具返回 isError=true: %s'
+                         % json.dumps(result.get('content'), ensure_ascii=False)[:800])
+    structured = result.get('structuredContent')
+    if not isinstance(structured, dict):
+        raise SmokeError(tool, '缺少 structuredContent，不能只依赖文本 content')
+    payload = structured.get('result') if set(structured) == {'result'} else structured
+    if not isinstance(payload, dict):
+        raise SmokeError(tool, 'structuredContent.result 不是对象: %r' % payload)
+    missing = [key for key in BLOCKS if key not in payload]
+    if missing:
+        raise SmokeError(tool, '信封缺少区块: %s' % ', '.join(missing))
+    if not isinstance(payload['evidence'], list):
+        raise SmokeError(tool, 'evidence 不是数组')
+    if not isinstance(payload['meta'], dict):
+        raise SmokeError(tool, 'meta 不是对象')
+    if not isinstance(payload['quality'], dict) or 'status' not in payload['quality']:
+        raise SmokeError(tool, 'quality 不是带 status 的对象')
+    return payload
+
+
+def check_tool_names(names):
+    if len(names) != len(set(names)):
+        raise SmokeError('tools/list', 'tools/list 返回了重复工具: %s' % names)
+    missing = sorted(set(EXPECTED_TOOLS) - set(names))
+    extra = sorted(set(names) - set(EXPECTED_TOOLS))
+    if missing or extra:
+        raise SmokeError('tools/list', '工具集合不是 7 个：missing=%s extra=%s'
+                         % (missing or '[]', extra or '[]'))
+    return names
+
+
+def success_payload(tool, result):
+    payload = envelope(tool, result)
+    if 'error' in payload:
+        raise SmokeError(tool, '成功路径返回了意外错误: %s'
+                         % json.dumps(payload['error'], ensure_ascii=False))
+    return payload
+
+
+def error_code(tool, result):
+    payload = envelope(tool, result)
+    error = payload.get('error')
+    if not isinstance(error, dict) or not error.get('code'):
+        raise SmokeError(tool, '非法输入没有返回结构化 error.code')
+    if payload.get('data') is not None:
+        raise SmokeError(tool, '非法输入 data 应为 null')
+    if payload.get('evidence') != []:
+        raise SmokeError(tool, '非法输入 evidence 应为空数组')
+    return error['code']
+
+
+def validate_tool_result(tool, payload):
+    """在统一信封之外，对关键工具做一条回归断言。"""
+    if tool == 'list_companies':
+        if not isinstance(payload['data'], list) or payload['meta'].get('count') != 60:
+            raise SmokeError(tool, '公司列表数量不符')
+    elif tool == 'get_statement':
+        if len(payload['data'].get('items', [])) != 3 or len(payload['evidence']) != 3:
+            raise SmokeError(tool, '分页行数与证据数不符')
+    elif tool == 'get_ratio':
+        if not payload['data'].get('ratios'):
+            raise SmokeError(tool, '未返回比率')
+    elif tool == 'get_evidence':
+        if payload['data'].get('evidence_id') != '601088-2025-total_assets':
+            raise SmokeError(tool, '证据编号不符')
+        if payload['evidence'][0].get('page') != 148:
+            raise SmokeError(tool, '证据页码不符')
+    elif tool == 'verify_fact':
+        if payload['data'].get('verdict') != 'restatement_match':
+            raise SmokeError(tool, '重述核对结论不符')
+    elif tool == 'get_source_comparison':
+        metric = (payload['data'].get('metrics') or {}).get('total_assets') or {}
+        if metric.get('status') != 'restatement_material':
+            raise SmokeError(tool, '三源比对状态不符')
+    elif tool == 'get_quality_report':
+        if payload['data'].get('counts', {}).get('fail') != 0:
+            raise SmokeError(tool, '质量报告出现 fail')
+
+
+def stop_server(proc):
+    try:
+        proc.stdin.close()
+    except Exception:
+        pass
+    try:
+        proc.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=3)
+
+
+def run(args):
     entry = shutil.which('fin-evidence')
     if entry:
         cmd = [entry, '--data', args.data, 'serve']
@@ -75,51 +215,67 @@ def main() -> int:
             'protocolVersion': '2024-11-05',
             'capabilities': {},
             'clientInfo': {'name': 'release-smoke', 'version': '0.0.1'},
-        })
-        if 'result' not in init:
-            raise RuntimeError('initialize failed: %s' % init)
-        info = init['result'].get('serverInfo') or {}
+        }, tool='initialize')
+        info = init.get('serverInfo') or {}
         expected_version = project_version()
         if info.get('name') != 'cn-fin-evidence':
-            raise RuntimeError('serverInfo.name 不是 cn-fin-evidence: %s' % info)
+            raise SmokeError('initialize', 'serverInfo.name 不是 cn-fin-evidence: %s' % info)
         if info.get('version') != expected_version:
-            raise RuntimeError('serverInfo.version=%s，应为包版本 %s（不能是 MCP SDK 版本）'
-                               % (info.get('version'), expected_version))
+            raise SmokeError('initialize',
+                             'serverInfo.version=%s，应为包版本 %s（不能是 MCP SDK 版本）'
+                             % (info.get('version'), expected_version))
         send(proc, {'jsonrpc': '2.0', 'method': 'notifications/initialized'})
-        tools = call(proc, 2, 'tools/list')
-        names = [t.get('name') for t in tools.get('result', {}).get('tools', [])]
-        for expected in ('get_evidence', 'verify_fact', 'get_source_comparison'):
-            if expected not in names:
-                raise RuntimeError('missing tool: %s' % expected)
-        evidence = call(proc, 3, 'tools/call', {
-            'name': 'get_evidence',
-            'arguments': {'stock_code': '601088', 'period': '2025',
-                          'metric': 'total_assets'},
-        })
-        text = json.dumps(evidence, ensure_ascii=False)
-        if '601088-2025-total_assets' not in text or '627761' not in text:
-            raise RuntimeError('evidence call did not return the expected fact: %s' % text[:1000])
-        restated = call(proc, 4, 'tools/call', {
-            'name': 'verify_fact',
-            'arguments': {'stock_code': '601088', 'period': '2025',
-                          'metric': 'total_assets', 'claimed_value': 903830},
-        })
-        if 'restatement_match' not in json.dumps(restated, ensure_ascii=False):
-            raise RuntimeError('verify_fact did not mark the restated claim')
-        print(json.dumps({'server': info, 'tools': names,
-                          'evidence_ok': True, 'restatement_ok': True},
-                         ensure_ascii=False, indent=2))
-        return 0
+
+        listed = call(proc, 2, 'tools/list', tool='tools/list')
+        tools = listed.get('tools') or []
+        names = check_tool_names([t.get('name') for t in tools])
+
+        summary = {}
+        for offset, (tool, arguments) in enumerate(TOOL_CALLS, start=10):
+            response = call(proc, offset, 'tools/call',
+                            {'name': tool, 'arguments': arguments}, tool=tool)
+            payload = success_payload(tool, response)
+            validate_tool_result(tool, payload)
+            summary[tool] = payload['quality']['status']
+            print('[ok] %s structuredContent data/evidence/meta/quality' % tool)
+
+        invalid = call(proc, 90, 'tools/call',
+                       {'name': 'get_statement',
+                        'arguments': {'stock_code': 'bad', 'period': '2025'}},
+                       tool='get_statement')
+        code = error_code('get_statement', invalid)
+        if code != 'INVALID_CODE':
+            raise SmokeError('get_statement', '非法输入错误码应为 INVALID_CODE，实际 %s' % code)
+        print('[ok] get_statement invalid_input -> INVALID_CODE')
     finally:
-        try:
-            proc.stdin.close()
-        except Exception:
-            pass
-        try:
-            proc.wait(timeout=3)
-        except subprocess.TimeoutExpired:
-            proc.terminate()
-            proc.kill()
+        stop_server(proc)
+
+    if proc.returncode != 0:
+        raise SmokeError('server', 'MCP server 退出码 %s，应为 0' % proc.returncode)
+    print(json.dumps({
+        'server': info,
+        'tools': names,
+        'tools_ok': len(TOOL_CALLS),
+        'invalid_code': code,
+        'evidence_ok': True,
+        'restatement_ok': True,
+        'quality': summary,
+    }, ensure_ascii=False, indent=2))
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--data', default=str(ROOT / 'data'))
+    args = parser.parse_args()
+    try:
+        return run(args)
+    except SmokeError as e:
+        print('FAIL %s' % e, file=sys.stderr)
+        return 1
+    except Exception as e:
+        print('FAIL [unknown] %s: %s' % (type(e).__name__, e), file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':
