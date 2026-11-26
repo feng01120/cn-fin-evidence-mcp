@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-79%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-85%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -40,7 +40,7 @@ The demo shows the original 2025 total-assets value of China Shenhua (601088), a
 - 20 non-financial A-share companies, 2023–2025, 60 datasets.
 - 2,016 verified facts, 8,352 statement rows, 34 metric definitions, 9 ratios.
 - Audit result: **0 errors / 75 known warnings**; acceptance `true`.
-- Tests: **79 / 79 passed**.
+- Tests: **85 / 85 passed**.
 - Ten material restatement differences reviewed one by one: **10/10 confirmed true restatements, 0 extraction errors**.
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored.
@@ -52,6 +52,14 @@ Run the full gate:
 ```bash
 python3 scripts/verify_all.py
 ```
+
+Check README install-example consistency (JSON examples, relative links, script paths and command placeholders):
+
+```bash
+python3 scripts/check_docs.py
+```
+
+CI runs `python3 scripts/check_docs.py --execute` to replay the README install commands in a temporary repository copy and isolated venv. Docker commands are documented separately in [`docs/DOCKER.md`](docs/DOCKER.md) and require a host that permits container namespaces.
 
 Run the wheel demo guard (builds a wheel, installs it into a temporary venv without the repository `data/`, runs `pip check`, the demo, and a reviewed-restatement `verify_fact`):
 
@@ -88,12 +96,7 @@ After `pip install -e .`:
 
 VS Code uses `.vscode/mcp.json` with `servers` instead of `mcpServers`.
 
-Docker:
-
-```bash
-docker build -t cn-fin-evidence .
-docker run -i --rm cn-fin-evidence
-```
+The Docker image is defined in [`Dockerfile`](Dockerfile); build and run commands live in [`docs/DOCKER.md`](docs/DOCKER.md).
 
 ## Limits
 
