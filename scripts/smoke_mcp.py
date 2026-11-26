@@ -6,6 +6,7 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -13,6 +14,15 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def project_version():
+    text = (ROOT / 'pyproject.toml').read_text(encoding='utf-8')
+    project = text.split('[project]', 1)[1].split('\n[', 1)[0]
+    match = re.search(r'^version\s*=\s*"([^"]+)"', project, flags=re.MULTILINE)
+    if not match:
+        raise RuntimeError('pyproject.toml 缺少 project.version')
+    return match.group(1)
 
 
 def send(proc, payload):
@@ -68,6 +78,13 @@ def main() -> int:
         })
         if 'result' not in init:
             raise RuntimeError('initialize failed: %s' % init)
+        info = init['result'].get('serverInfo') or {}
+        expected_version = project_version()
+        if info.get('name') != 'cn-fin-evidence':
+            raise RuntimeError('serverInfo.name 不是 cn-fin-evidence: %s' % info)
+        if info.get('version') != expected_version:
+            raise RuntimeError('serverInfo.version=%s，应为包版本 %s（不能是 MCP SDK 版本）'
+                               % (info.get('version'), expected_version))
         send(proc, {'jsonrpc': '2.0', 'method': 'notifications/initialized'})
         tools = call(proc, 2, 'tools/list')
         names = [t.get('name') for t in tools.get('result', {}).get('tools', [])]
@@ -89,7 +106,8 @@ def main() -> int:
         })
         if 'restatement_match' not in json.dumps(restated, ensure_ascii=False):
             raise RuntimeError('verify_fact did not mark the restated claim')
-        print(json.dumps({'tools': names, 'evidence_ok': True, 'restatement_ok': True},
+        print(json.dumps({'server': info, 'tools': names,
+                          'evidence_ok': True, 'restatement_ok': True},
                          ensure_ascii=False, indent=2))
         return 0
     finally:

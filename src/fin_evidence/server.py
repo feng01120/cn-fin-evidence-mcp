@@ -14,10 +14,13 @@ from .store import (append_audit, find_fact, find_fact_by_metric,
                     find_sina_fact, find_structured_fact, list_datasets, load_dataset)
 from .subject import evaluate_fact
 from .structured import UNIT_FACTORS
-from . import review
+from . import __version__, review
 
 BASE = resolve_data_dir()
 mcp = FastMCP('cn-fin-evidence')
+# FastMCP 未暴露 version 参数时，serverInfo.version 会回落到 MCP SDK 版本。
+# 这里显式覆盖为包版本，避免客户端把 1.30.0 误认为本服务版本。
+mcp._mcp_server.version = __version__
 
 CODE_RE = re.compile(r'^\d{6}$')
 PERIOD_RE = re.compile(r'^\d{4}(?:-\d{2}-\d{2}|Q[1-4])?$')
