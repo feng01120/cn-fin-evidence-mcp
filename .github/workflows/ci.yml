@@ -59,3 +59,16 @@ jobs:
           python-version: "3.12"
       - name: Wheel demo guard
         run: python scripts/verify_wheel_demo.py
+
+  sdist-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install sdist build backend
+        run: python -m pip install --upgrade pip setuptools
+      - name: Sdist install and demo guard
+        run: python scripts/verify_sdist_demo.py

@@ -6,7 +6,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-107%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-113%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -18,7 +18,7 @@
 
 ## 30 秒跑起来
 
-源码仓库带 60 个数据集的 JSON（约 12MB）；wheel 内另带 2 家公司 / 6 个数据集的精简 demo 数据，安装后可直接离线运行。**两者都不需要先下载 PDF**：
+源码仓库带 60 个数据集的 JSON（约 12MB）；wheel 与 sdist 内另带 2 家公司 / 6 个数据集的精简 demo 数据，安装后可直接离线运行。**两者都不需要先下载 PDF**：
 
 ```bash
 python -m venv .venv
@@ -62,7 +62,7 @@ fin-evidence --data data demo
 | 示例数据 | 20 家非金融公司 × 2023–2025 年，60 个数据集（2,016 facts / 8,352 rows） |
 | 指标覆盖 | 34 个指标定义（31 个必需）、9 个比率 |
 | 当前验收 | 随机 20 条证据 20/20 命中；行级审计 0 error / 75 warning；`acceptance=true` |
-| 单元/契约测试 | 107 / 107 通过 |
+| 单元/契约测试 | 113 / 113 通过 |
 
 ## 当前验收结果（可复跑）
 
@@ -72,7 +72,7 @@ fin-evidence --data data demo
 python3 scripts/verify_all.py
 ```
 
-依次运行编译检查、107 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、MCP stdio 冒烟、文档检查与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
+依次运行编译检查、113 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、MCP stdio 冒烟、文档检查与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
 
 文档安装示例一致性检查（JSON 示例、相对链接、脚本路径与命令占位符）：
 
@@ -92,6 +92,12 @@ wheel 内置 demo 完整性守卫：构建 wheel，在无仓库 `data/` 的临�
 
 ```bash
 python3 scripts/verify_wheel_demo.py
+```
+
+sdist 安装完整性守卫：从临时源码副本构建 sdist，检查成员清单（`pyproject.toml`、`LICENSE`、`README.md`、`material_review.json` 与 6 个 demo 数据集 / 43 个 JSON），再在无仓库 `data/` 的隔离 venv 中从 sdist 安装，验证 `pip check`、`fin-evidence demo` 与已复核重述识别：
+
+```bash
+python3 scripts/verify_sdist_demo.py
 ```
 
 也可以单独运行：
@@ -223,7 +229,7 @@ Docker 镜像定义在 [`Dockerfile`](Dockerfile)，构建与运行命令见 [`d
 | 工具层 | 七个只读工具，按报表/维度拆分，双 Schema 结构化 | 批量导出 |
 | 校验层 | 4 项勾稽 + 0 值三分类 + 同比异常 + 科目三重拦截 + 披露日追溯分级 | 行业口径校验、跨章节比对 |
 | 合规层 | 本地审计日志；数据源与授权状态在文档标注 | 防篡改签名、权限模型、持牌源适配 |
-| 工程层 | 分页、截断、可组合、107 项契约测试；20 家 × 3 年批量重建；CI / Docker / demo | 托管演示、基准集 |
+| 工程层 | 分页、截断、可组合、113 项契约测试；20 家 × 3 年批量重建；CI / Docker / demo | 托管演示、基准集 |
 
 ## 数据与合规
 

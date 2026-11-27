@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-107%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-113%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -16,7 +16,7 @@ This is not another “chat with three financial statements” wrapper. The hard
 
 ## 30-second demo
 
-The source repository ships 60 datasets as JSON (about 12MB); the wheel ships a 2-company / 6-dataset demo bundle, so **PDFs are not required for the demo**:
+The source repository ships 60 datasets as JSON (about 12MB); the wheel and sdist ship a 2-company / 6-dataset demo bundle, so **PDFs are not required for the demo**:
 
 ```bash
 python -m venv .venv
@@ -40,7 +40,7 @@ The demo shows the original 2025 total-assets value of China Shenhua (601088), a
 - 20 non-financial A-share companies, 2023–2025, 60 datasets.
 - 2,016 verified facts, 8,352 statement rows, 34 metric definitions, 9 ratios.
 - Audit result: **0 errors / 75 known warnings**; acceptance `true`.
-- Tests: **107 / 107 passed**.
+- Tests: **113 / 113 passed**.
 - Ten material restatement differences reviewed one by one: **10/10 confirmed true restatements, 0 extraction errors**.
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored. `data/audit_warning_baseline.json` stores only their categories and SHA-256 fingerprints; any new warning makes the audit exit 1, while resolved warnings are reported without failing.
@@ -71,6 +71,12 @@ Run the wheel demo guard (builds a wheel, installs it into a temporary venv with
 
 ```bash
 python3 scripts/verify_wheel_demo.py
+```
+
+Run the sdist guard (builds an sdist from a temporary source copy, checks `pyproject.toml`, `LICENSE`, `README.md`, `material_review.json` and 6 demo datasets / 43 JSON files, then installs from the sdist into an isolated venv without the repository `data/` and runs `pip check`, the demo, and a reviewed-restatement `verify_fact`):
+
+```bash
+python3 scripts/verify_sdist_demo.py
 ```
 
 ## Troubleshooting
