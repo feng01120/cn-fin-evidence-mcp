@@ -7,10 +7,20 @@ from pathlib import Path
 from typing import Any, Dict
 
 from . import __version__
-from .paths import data_dir_error
+from .paths import data_dir_error, repo_root
 from .store import count_datasets
 
 _DEPENDENCIES = ('mcp', 'pymupdf', 'pydantic', 'requests')
+_PACKAGE_DEMO = (Path(__file__).resolve().parent / 'demo_data').resolve()
+
+
+def _data_source(path: Path) -> str:
+    resolved = path.resolve()
+    if resolved == _PACKAGE_DEMO:
+        return 'package_demo'
+    if resolved == (repo_root() / 'data').resolve():
+        return 'repo'
+    return 'custom'
 
 
 def _package_version() -> str:
@@ -41,6 +51,7 @@ def build_report(data_dir) -> Dict[str, Any]:
     return {
         'data': {
             'data_dir': str(path.resolve()),
+            'data_source': _data_source(path),
             'python_version': platform.python_version(),
             'package_version': _package_version(),
             'datasets': dataset_count,

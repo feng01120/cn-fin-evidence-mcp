@@ -6,7 +6,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-113%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-115%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -62,7 +62,7 @@ fin-evidence --data data demo
 | 示例数据 | 20 家非金融公司 × 2023–2025 年，60 个数据集（2,016 facts / 8,352 rows） |
 | 指标覆盖 | 34 个指标定义（31 个必需）、9 个比率 |
 | 当前验收 | 随机 20 条证据 20/20 命中；行级审计 0 error / 75 warning；`acceptance=true` |
-| 单元/契约测试 | 113 / 113 通过 |
+| 单元/契约测试 | 115 / 115 通过 |
 
 ## 当前验收结果（可复跑）
 
@@ -72,7 +72,7 @@ fin-evidence --data data demo
 python3 scripts/verify_all.py
 ```
 
-依次运行编译检查、113 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、MCP stdio 冒烟、文档检查与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
+依次运行编译检查、115 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、MCP stdio 冒烟、文档检查与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
 
 文档安装示例一致性检查（JSON 示例、相对链接、脚本路径与命令占位符）：
 
@@ -136,7 +136,7 @@ PYTHONPATH=src python scripts/accept_20.py
 fin-evidence --data data doctor
 ```
 
-退出码 0 表示数据目录、数据集、PDF 与关键依赖都可见；输出包含 Python 版本、包版本、数据集数、PDF 数，以及 `mcp` / `pymupdf` / `pydantic` / `requests` 版本。数据目录不存在时退出码 2，并返回 `error.code=DATA_DIR_NOT_FOUND`。如果命令不在 PATH，先确认执行 `pip install -e .` 的虚拟环境已激活。
+退出码 0 表示数据目录、数据集、PDF 与关键依赖都可见；输出包含 Python 版本、包版本、数据集数、PDF 数，以及 `mcp` / `pymupdf` / `pydantic` / `requests` 版本。`data.data_source` 区分 `repo`（仓库 `data/`）、`package_demo`（包内 2 家公司 / 6 个数据集 demo）与 `custom`（`--data` 或 `FIN_EVIDENCE_DATA` 指定的其他目录）。数据目录不存在时退出码 2，并返回 `error.code=DATA_DIR_NOT_FOUND`。如果命令不在 PATH，先确认执行 `pip install -e .` 的虚拟环境已激活。
 
 数据目录解析：`--data` 与 `FIN_EVIDENCE_DATA` 为空时回退到仓库 `data/` 或包内 `demo_data`；相对路径按仓库根解析，绝对路径保持不变；显式传入不存在的目录时返回 `DATA_DIR_NOT_FOUND`，不会加载任何数据集。
 
@@ -229,7 +229,7 @@ Docker 镜像定义在 [`Dockerfile`](Dockerfile)，构建与运行命令见 [`d
 | 工具层 | 七个只读工具，按报表/维度拆分，双 Schema 结构化 | 批量导出 |
 | 校验层 | 4 项勾稽 + 0 值三分类 + 同比异常 + 科目三重拦截 + 披露日追溯分级 | 行业口径校验、跨章节比对 |
 | 合规层 | 本地审计日志；数据源与授权状态在文档标注 | 防篡改签名、权限模型、持牌源适配 |
-| 工程层 | 分页、截断、可组合、113 项契约测试；20 家 × 3 年批量重建；CI / Docker / demo | 托管演示、基准集 |
+| 工程层 | 分页、截断、可组合、115 项契约测试；20 家 × 3 年批量重建；CI / Docker / demo | 托管演示、基准集 |
 
 ## 数据与合规
 
