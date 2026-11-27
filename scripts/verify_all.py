@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""完整验收入口：编译 → 单元测试 → 数据审计 → 20 条证据验收 → MCP stdio 冒烟。
+"""完整验收入口：编译 → 单元测试 → 数据审计 → 20 条证据验收 → MCP stdio 冒烟 → 文档检查。
 
 任一步失败立即停止，返回该步退出码；全部通过时打印每一步 PASS 与总耗时。
 """
@@ -23,9 +23,11 @@ def step_env():
 STEPS = [
     ('compile', '编译检查', [sys.executable, '-m', 'compileall', '-q', 'src', 'scripts', 'tests']),
     ('test', '单元测试', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v']),
-    ('audit', '数据审计', [sys.executable, 'scripts/audit_data.py']),
+    ('audit', '数据审计', [sys.executable, 'scripts/audit_data.py', '--baseline',
+                           'data/audit_warning_baseline.json']),
     ('acceptance', '20 条证据验收', [sys.executable, 'scripts/accept_20.py']),
     ('mcp_smoke', 'MCP stdio 冒烟', [sys.executable, 'scripts/smoke_mcp.py']),
+    ('docs', '文档一致性', [sys.executable, 'scripts/check_docs.py']),
 ]
 
 

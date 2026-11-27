@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """审计新契约数据集：哈希、页数、证据片段、bbox、数值原文、勾稽与比率引用。"""
+import argparse
 import hashlib
 import json
 import re
@@ -18,6 +19,68 @@ from fin_evidence.extract import statement_unit  # noqa: E402
 BASE = ROOT / 'data'
 PDF_DIR = BASE / 'raw'
 ALLOWED_STATEMENTS = {'合并资产负债表', '合并利润表', '合并现金流量表'}
+WARNING_CATEGORIES = {'check', 'structured', 'sina', 'general'}
+FINGERPRINT_RE = re.compile(r'^[0-9a-f]{64}$')
+
+
+def warning_category(message: str) -> str:
+    """把 warning 归到来源类别，不保留正文与路径。"""
+    prefix = message.split(':', 1)[0]
+    if '/check-' in prefix:
+        return 'check'
+    if '/structured-' in prefix:
+        return 'structured'
+    if '/sina-' in prefix:
+        return 'sina'
+    return 'general'
+
+
+def warning_fingerprint(message: str) -> str:
+    return hashlib.sha256(message.encode('utf-8')).hexdigest()
+
+
+def warning_baseline(warnings: list[str]) -> list[dict]:
+    """基线只保留 warning 分类与 SHA-256 指纹，不写入正文、路径或原始数据。"""
+    records = [
+        {'category': warning_category(message), 'fingerprint': warning_fingerprint(message)}
+        for message in warnings
+    ]
+    return sorted(records, key=lambda item: (item['category'], item['fingerprint']))
+
+
+def load_warning_baseline(path: Path) -> list[dict]:
+    raw = json.loads(Path(path).read_text(encoding='utf-8'))
+    if not isinstance(raw, list):
+        raise ValueError('基线必须是 JSON 数组')
+    records = []
+    for index, item in enumerate(raw, 1):
+        if not isinstance(item, dict) or set(item) != {'category', 'fingerprint'}:
+            raise ValueError('第 %d 条基线只能包含 category 与 fingerprint' % index)
+        category = item['category']
+        fingerprint = item['fingerprint']
+        if category not in WARNING_CATEGORIES:
+            raise ValueError('第 %d 条基线 category 非法: %r' % (index, category))
+        if not isinstance(fingerprint, str) or not FINGERPRINT_RE.fullmatch(fingerprint):
+            raise ValueError('第 %d 条基线 fingerprint 不是 SHA-256' % index)
+        records.append({'category': category, 'fingerprint': fingerprint})
+    return records
+
+
+def write_warning_baseline(path: Path, warnings: list[str]) -> list[dict]:
+    records = warning_baseline(warnings)
+    Path(path).write_text(
+        json.dumps(records, ensure_ascii=False, indent=2) + '\n',
+        encoding='utf-8',
+    )
+    return records
+
+
+def compare_warning_baseline(warnings: list[str], baseline: list[dict]):
+    current = {(item['category'], item['fingerprint']) for item in warning_baseline(warnings)}
+    known = {(item['category'], item['fingerprint']) for item in baseline}
+    added = sorted(current - known)
+    resolved = sorted(known - current)
+    return added, resolved
 
 
 def norm(s: str) -> str:
@@ -39,7 +102,20 @@ def variants(value: float):
     return out
 
 
-def main() -> int:
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--baseline', metavar='PATH',
+                        help='读取 warning 指纹基线；出现新增 warning 时退出 1')
+    parser.add_argument('--write-baseline', metavar='PATH',
+                        help='审计无 error 后，把当前 warning 分类与指纹写入指定文件')
+    return parser
+
+
+def main(argv=None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.baseline and args.write_baseline:
+        parser.error('--baseline 与 --write-baseline 不能同时使用')
     errors, warnings = [], []
     material_failures = set()
     reviewed_material = set()
@@ -277,7 +353,41 @@ def main() -> int:
                                               'error_count', 'warning_count', 'pass')}, ensure_ascii=False))
     if errors:
         print('\n'.join(errors[:20]))
-    return 0 if not errors else 1
+    status = 0 if not errors else 1
+    if args.write_baseline:
+        if errors:
+            print('baseline not written: 审计仍有 %d 个 error' % len(errors))
+            return status
+        try:
+            records = write_warning_baseline(Path(args.write_baseline), warnings)
+        except OSError as exc:
+            print('BASELINE_WRITE_FAILED: %s' % exc)
+            return 2
+        print('baseline written: %s (%d warnings)' % (args.write_baseline, len(records)))
+        return status
+    if args.baseline:
+        try:
+            baseline = load_warning_baseline(Path(args.baseline))
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            print('BASELINE_INVALID: %s' % exc)
+            return 2
+        added, resolved = compare_warning_baseline(warnings, baseline)
+        messages = {
+            (warning_category(message), warning_fingerprint(message)): message
+            for message in warnings
+        }
+        for category, fingerprint in added:
+            message = messages.get((category, fingerprint), '')
+            print('NEW warning [%s] %s: %s' % (category, fingerprint[:12], message))
+        for category, fingerprint in resolved:
+            print('RESOLVED warning [%s] %s' % (category, fingerprint[:12]))
+        if added:
+            print('warning baseline regression: +%d / -%d (baseline %d, current %d)'
+                  % (len(added), len(resolved), len(baseline), len(warnings)))
+            return 1
+        print('warning baseline: ok (%d known, %d resolved, current %d)'
+              % (len(baseline), len(resolved), len(warnings)))
+    return status
 
 
 if __name__ == '__main__':
