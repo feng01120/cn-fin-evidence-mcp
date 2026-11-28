@@ -62,6 +62,49 @@ class TestSmokeMcp(unittest.TestCase):
         self.assertEqual(raised.exception.tool, 'verify_fact')
         self.assertIn('JSON-RPC error', raised.exception.message)
 
+    def test_unknown_method_must_return_error(self):
+        response = {'jsonrpc': '2.0', 'id': 2,
+                    'error': {'code': -32602, 'message': 'Invalid request parameters'}}
+        with mock.patch.object(smoke, 'send'), \
+                mock.patch.object(smoke, 'read_one', return_value=response):
+            result = smoke.call_error(object(), 2, 'debug/unknown', tool='unknown_method')
+        self.assertEqual(result['kind'], 'jsonrpc_error')
+        self.assertEqual(result['code'], -32602)
+
+        with mock.patch.object(smoke, 'send'), \
+                mock.patch.object(smoke, 'read_one', return_value={'id': 2, 'result': {}}):
+            with self.assertRaises(smoke.SmokeError) as raised:
+                smoke.call_error(object(), 2, 'debug/unknown', tool='unknown_method')
+        self.assertEqual(raised.exception.tool, 'unknown_method')
+        self.assertIn('期望 JSON-RPC error', raised.exception.message)
+
+    def test_malformed_json_must_emit_error_notification(self):
+        notification = {
+            'method': 'notifications/message',
+            'params': {'level': 'error', 'logger': 'mcp.server.exception_handler',
+                       'data': 'Internal Server Error'},
+            'jsonrpc': '2.0',
+        }
+        result = smoke.parse_protocol_error(notification, tool='malformed_json')
+        self.assertEqual(result['kind'], 'error_notification')
+        self.assertIn('Internal Server Error', result['message'])
+
+        with self.assertRaises(smoke.SmokeError) as raised:
+            smoke.parse_protocol_error({'jsonrpc': '2.0', 'id': 4, 'result': {}},
+                                       tool='malformed_json')
+        self.assertEqual(raised.exception.tool, 'malformed_json')
+
+    def test_bad_tool_arguments_require_is_error(self):
+        result = {'isError': True, 'content': [{
+            'type': 'text',
+            'text': 'Error executing tool get_statement: validation error',
+        }]}
+        marker = smoke.check_tool_parse_error('get_statement', result)
+        self.assertEqual(marker['kind'], 'is_error')
+        with self.assertRaises(smoke.SmokeError) as raised:
+            smoke.check_tool_parse_error('get_statement', {'isError': False})
+        self.assertEqual(raised.exception.tool, 'get_statement')
+
     def test_main_returns_nonzero_and_names_tool(self):
         with mock.patch.object(smoke, 'run',
                                side_effect=smoke.SmokeError('get_ratio', 'boom')), \

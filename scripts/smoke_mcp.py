@@ -1,8 +1,13 @@
 # -*- coding: utf-8 -*-
-"""MCP stdio 冒烟：initialize -> tools/list -> 逐个调用 7 个工具 -> 非法输入。
+"""MCP stdio 冒烟：initialize -> 异常协议边界 -> tools/list -> 7 个工具 -> 非法输入。
 
-冒烟必须走真实 stdio 协议，并从 `structuredContent` 解析四个区块，
-不能靠搜索返回文本里的字符串来判断工具是否可用。
+异常协议边界必须先走真实 stdio：
+- 未知 method 必须返回 JSON-RPC error，进程不能崩溃；
+- 畸形 JSON 行必须产生 error notification，且后续 tools/list 仍可响应；
+- 非法 tool arguments 必须返回 isError=true 的明确失败标记。
+
+正常调用仍从 `structuredContent` 解析四个区块，不能靠搜索返回文本里的字符串
+判断工具是否可用。
 """
 import argparse
 import json
@@ -56,6 +61,89 @@ def project_version():
 def send(proc, payload):
     proc.stdin.write(json.dumps(payload, ensure_ascii=False) + '\n')
     proc.stdin.flush()
+
+
+def send_raw(proc, line):
+    proc.stdin.write(line + '\n')
+    proc.stdin.flush()
+
+
+def parse_protocol_error(response, tool='protocol'):
+    """识别 JSON-RPC error 或服务器 error notification。"""
+    if not isinstance(response, dict):
+        raise SmokeError(tool, 'stdout 出现非对象 JSON: %r' % response)
+    error = response.get('error')
+    if isinstance(error, dict) and isinstance(error.get('code'), int):
+        return {
+            'kind': 'jsonrpc_error',
+            'code': error['code'],
+            'message': str(error.get('message') or '')[:200],
+        }
+    if response.get('method') == 'notifications/message':
+        params = response.get('params') or {}
+        if (isinstance(params, dict) and params.get('level') == 'error'
+                and isinstance(params.get('data'), str) and params['data']):
+            return {
+                'kind': 'error_notification',
+                'message': params['data'][:200],
+            }
+    raise SmokeError(tool, '未返回 JSON-RPC error 或 error notification: %s'
+                     % json.dumps(response, ensure_ascii=False)[:800])
+
+
+def call_error(proc, msg_id, method, params=None, tool='protocol'):
+    """发送请求并强制要求 JSON-RPC error，不把它当成普通 result。"""
+    payload = {'jsonrpc': '2.0', 'id': msg_id, 'method': method}
+    if params is not None:
+        payload['params'] = params
+    send(proc, payload)
+    response = read_one(proc, msg_id, tool)
+    if 'error' not in response:
+        raise SmokeError(tool, '期望 JSON-RPC error，实际返回 result: %s'
+                         % json.dumps(response, ensure_ascii=False)[:800])
+    return parse_protocol_error(response, tool=tool)
+
+
+def read_protocol_error(proc, tool='protocol', timeout=8):
+    """等待一条协议错误信号；忽略无关通知，超时或提前退出即失败。"""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        line = proc.stdout.readline()
+        if line:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                response = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            try:
+                return parse_protocol_error(response, tool=tool)
+            except SmokeError:
+                if isinstance(response, dict) and response.get('id') is None:
+                    continue
+                raise
+        if proc.poll() is not None:
+            stderr = proc.stderr.read()[-3000:]
+            raise SmokeError(tool, 'server 提前退出: %s' % stderr)
+    raise SmokeError(tool, '等待协议错误信号超时（%ss）' % timeout)
+
+
+def check_tool_parse_error(tool, result):
+    """非法 tool arguments 必须返回 isError=true，并带可读的错误文本。"""
+    if result.get('isError') is not True:
+        raise SmokeError(tool, '非法 tool arguments 未返回 isError=true: %s'
+                         % json.dumps(result, ensure_ascii=False)[:800])
+    content = result.get('content') or []
+    texts = [item.get('text', '') for item in content
+             if isinstance(item, dict) and isinstance(item.get('text'), str)]
+    message = ' '.join(texts).strip()
+    if not message:
+        raise SmokeError(tool, '非法 tool arguments 没有错误文本')
+    lowered = message.lower()
+    if not any(token in lowered for token in ('validation error', 'error executing tool', 'invalid')):
+        raise SmokeError(tool, '非法 tool arguments 错误文本不可识别: %s' % message[:300])
+    return {'kind': 'is_error', 'message': message[:200]}
 
 
 def read_one(proc, expected_id, tool, timeout=8):
@@ -226,7 +314,15 @@ def run(args):
                              % (info.get('version'), expected_version))
         send(proc, {'jsonrpc': '2.0', 'method': 'notifications/initialized'})
 
-        listed = call(proc, 2, 'tools/list', tool='tools/list')
+        unknown = call_error(proc, 2, 'debug/definitely_unknown',
+                             tool='unknown_method')
+        print('[ok] unknown method -> JSON-RPC error %s' % unknown['code'])
+
+        send_raw(proc, '{this is not json')
+        malformed = read_protocol_error(proc, tool='malformed_json')
+        print('[ok] malformed JSON -> %s' % malformed['kind'])
+
+        listed = call(proc, 3, 'tools/list', tool='tools/list')
         tools = listed.get('tools') or []
         names = check_tool_names([t.get('name') for t in tools])
 
@@ -247,6 +343,14 @@ def run(args):
         if code != 'INVALID_CODE':
             raise SmokeError('get_statement', '非法输入错误码应为 INVALID_CODE，实际 %s' % code)
         print('[ok] get_statement invalid_input -> INVALID_CODE')
+
+        bad_args = call(proc, 91, 'tools/call',
+                        {'name': 'get_statement',
+                         'arguments': {'stock_code': '601088', 'period': '2025',
+                                       'limit': 'not-an-int'}},
+                        tool='get_statement')
+        bad_marker = check_tool_parse_error('get_statement', bad_args)
+        print('[ok] get_statement bad_arguments -> %s' % bad_marker['kind'])
     finally:
         stop_server(proc)
 
@@ -257,6 +361,11 @@ def run(args):
         'tools': names,
         'tools_ok': len(TOOL_CALLS),
         'invalid_code': code,
+        'protocol': {
+            'unknown_method': unknown['kind'],
+            'malformed_json': malformed['kind'],
+            'bad_arguments': bad_marker['kind'],
+        },
         'evidence_ok': True,
         'restatement_ok': True,
         'quality': summary,
