@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-115%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-119%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -40,7 +40,7 @@ The demo shows the original 2025 total-assets value of China Shenhua (601088), a
 - 20 non-financial A-share companies, 2023–2025, 60 datasets.
 - 2,016 verified facts, 8,352 statement rows, 34 metric definitions, 9 ratios.
 - Audit result: **0 errors / 75 known warnings**; acceptance `true`.
-- Tests: **115 / 115 passed**.
+- Tests: **119 / 119 passed**.
 - Ten material restatement differences reviewed one by one: **10/10 confirmed true restatements, 0 extraction errors**.
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored. `data/audit_warning_baseline.json` stores only their categories and SHA-256 fingerprints; any new warning makes the audit exit 1, while resolved warnings are reported without failing.

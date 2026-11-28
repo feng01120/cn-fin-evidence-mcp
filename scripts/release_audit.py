@@ -3,6 +3,7 @@
 
 输出 data/release_audit.json；用于人工发布报告和 CI 之外的发布清单。
 """
+import importlib.util
 import json
 import re
 import subprocess
@@ -12,10 +13,86 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data'
 OUT = ROOT / 'dist' / 'release_audit.json'
+DEMO_DATA = Path('src/fin_evidence/demo_data')
+SDIST_GUARD = Path('scripts/verify_sdist_demo.py')
+EXPECTED_DEMO_DATASETS = 6
 
 
 def sh(*args):
     return subprocess.run(args, cwd=str(ROOT), text=True, capture_output=True)
+
+
+def read_project_version(root=ROOT):
+    """从 pyproject.toml 的 [project] 段读取版本。"""
+    path = root / 'pyproject.toml'
+    if not path.is_file():
+        return None
+    text = path.read_text(encoding='utf-8')
+    project = text.split('[project]', 1)[-1].split('\n[', 1)[0]
+    match = re.search(r'^version\s*=\s*"([^"]+)"', project, flags=re.MULTILINE)
+    return match.group(1) if match else None
+
+
+def read_package_version(root=ROOT):
+    """加载 fin_evidence/__init__.py 并读取 __version__。"""
+    path = root / 'src' / 'fin_evidence' / '__init__.py'
+    if not path.is_file():
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location(
+            'fin_evidence_release_audit_probe', path)
+        if spec is None or spec.loader is None:
+            return None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return getattr(module, '__version__', None)
+    except (ImportError, OSError, AttributeError):
+        return None
+
+
+def check_versions(root=ROOT):
+    """检查包版本与 pyproject 版本可读取且一致。"""
+    package_version = read_package_version(root)
+    project_version = read_project_version(root)
+    problems = []
+    if not package_version:
+        problems.append('MISSING_PACKAGE_VERSION: src/fin_evidence/__init__.py')
+    if not project_version:
+        problems.append('MISSING_PROJECT_VERSION: pyproject.toml')
+    if package_version and project_version and package_version != project_version:
+        problems.append('VERSION_MISMATCH: fin_evidence.__version__=%s != pyproject.toml=%s' % (
+            package_version, project_version))
+    return {
+        'status': 'pass' if not problems else 'fail',
+        'package_version': package_version,
+        'project_version': project_version,
+        'problems': problems,
+    }
+
+
+def check_sdist_demo_data(root=ROOT):
+    """检查 sdist 守卫脚本与 6 个内置 demo 数据集同时存在。"""
+    guard = root / SDIST_GUARD
+    facts = []
+    demo_root = root / DEMO_DATA
+    if demo_root.is_dir():
+        facts = sorted(demo_root.glob('*/*/*/facts.json'))
+    datasets = [str(item.parent.relative_to(demo_root)).replace('\\', '/')
+                for item in facts]
+    problems = []
+    if not guard.is_file():
+        problems.append('MISSING_SDIST_GUARD: %s' % SDIST_GUARD)
+    if len(facts) != EXPECTED_DEMO_DATASETS:
+        problems.append('DEMO_DATASET_COUNT: 期望 %d，实际 %d' % (
+            EXPECTED_DEMO_DATASETS, len(facts)))
+    return {
+        'status': 'pass' if not problems else 'fail',
+        'guard': str(SDIST_GUARD),
+        'demo_datasets': len(facts),
+        'expected_demo_datasets': EXPECTED_DEMO_DATASETS,
+        'datasets': datasets,
+        'problems': problems,
+    }
 
 
 def contains(path, pattern):
@@ -43,6 +120,8 @@ def main():
     raw_tracked = [p for p in tracked if p.startswith('data/raw/')]
     audit_report = json.loads((DATA / 'audit_report.json').read_text(encoding='utf-8'))
     acceptance = json.loads((DATA / 'acceptance_report.json').read_text(encoding='utf-8'))
+    versions = check_versions()
+    sdist_demo = check_sdist_demo_data()
     readme_links = []
     for name in ('README.md', 'README.en.md'):
         text = (ROOT / name).read_text(encoding='utf-8')
@@ -104,9 +183,11 @@ def main():
         'wheel_demo_data': {
             'status': 'pass' if (ROOT / 'src/fin_evidence/demo_data/601088/2025-12-31/2026-03-31/facts.json').exists() else 'fail',
         },
+        'sdist_demo_data': sdist_demo,
+        'version_consistency': versions,
     }
     report = {
-        'release': 'v0.2.4',
+        'release': ('v%s' % versions['package_version']) if versions['package_version'] else None,
         'generated_at': datetime.now(timezone.utc).isoformat(),
         'checks': checks,
         'github_publish_blocked': bool(not remote or not tags),
