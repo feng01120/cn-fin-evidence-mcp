@@ -366,9 +366,51 @@ def find_sina_fact(dataset: Dict[str, Any], metric: str) -> Optional[Dict[str, A
     return None
 
 
+AUDIT_TEXT_LIMIT = 40
+AUDIT_ARG_KEYS = frozenset({
+    'stock_code', 'period', 'statement', 'items', 'cursor', 'limit',
+    'announce_date', 'ratio', 'evidence_id', 'metric', 'claimed_value', 'tolerance',
+})
+_PATH_MARKERS = ('/', '\\', '~', '／', '＼')
+
+
+def summarize_audit_args(args: Dict[str, Any]) -> Dict[str, Any]:
+    """只保留可枚举的参数摘要；自由文本不落原文，路径一律替换。"""
+    summary: Dict[str, Any] = {}
+    for key in sorted(args or {}):
+        if key not in AUDIT_ARG_KEYS:
+            continue
+        value = args[key]
+        if key == 'items':
+            text = str(value or '')
+            summary['items'] = {'count': len([p for p in text.split(',') if p.strip()])}
+        elif isinstance(value, bool) or value is None:
+            summary[key] = value
+        elif isinstance(value, (int, float)):
+            summary[key] = value
+        elif isinstance(value, str):
+            text = ' '.join(value.split())
+            if any(marker in text for marker in _PATH_MARKERS):
+                summary[key] = '<path>'
+            else:
+                summary[key] = text[:AUDIT_TEXT_LIMIT] + ('...' if len(text) > AUDIT_TEXT_LIMIT else '')
+        else:
+            summary[key] = '<%s>' % type(value).__name__
+    return summary
+
+
 def append_audit(base: Path, record: Dict[str, Any]) -> None:
+    """写入固定四字段审计记录：time / tool / args / status。"""
+    unexpected = sorted(set(record) - {'tool', 'args', 'status'})
+    if unexpected:
+        raise ValueError('audit record fields not allowed: %s' % ', '.join(unexpected))
     base = Path(base)
     base.mkdir(parents=True, exist_ok=True)
-    record = {'time': datetime.now().astimezone().isoformat(timespec='seconds'), **record}
+    record = {
+        'time': datetime.now().astimezone().isoformat(timespec='seconds'),
+        'tool': str(record.get('tool') or '')[:AUDIT_TEXT_LIMIT],
+        'args': summarize_audit_args(record.get('args') or {}),
+        'status': str(record.get('status') or '')[:AUDIT_TEXT_LIMIT],
+    }
     with (base / 'audit.jsonl').open('a', encoding='utf-8') as f:
         f.write(json.dumps(record, ensure_ascii=False) + '\n')

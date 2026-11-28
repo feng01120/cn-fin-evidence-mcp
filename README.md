@@ -6,7 +6,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-122%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-127%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -62,7 +62,7 @@ fin-evidence --data data demo
 | 示例数据 | 20 家非金融公司 × 2023–2025 年，60 个数据集（2,016 facts / 8,352 rows） |
 | 指标覆盖 | 34 个指标定义（31 个必需）、9 个比率 |
 | 当前验收 | 随机 20 条证据 20/20 命中；行级审计 0 error / 75 warning；`acceptance=true` |
-| 单元/契约测试 | 122 / 122 通过 |
+| 单元/契约测试 | 127 / 127 通过 |
 
 ## 当前验收结果（可复跑）
 
@@ -72,7 +72,7 @@ fin-evidence --data data demo
 python3 scripts/verify_all.py
 ```
 
-依次运行编译检查、122 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、MCP stdio 冒烟、文档检查与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
+依次运行编译检查、127 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、MCP stdio 冒烟、文档检查与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
 
 文档安装示例一致性检查（JSON 示例、相对链接、脚本路径与命令占位符）：
 
@@ -229,7 +229,7 @@ Docker 镜像定义在 [`Dockerfile`](Dockerfile)，构建与运行命令见 [`d
 | 工具层 | 七个只读工具，按报表/维度拆分，双 Schema 结构化 | 批量导出 |
 | 校验层 | 4 项勾稽 + 0 值三分类 + 同比异常 + 科目三重拦截 + 披露日追溯分级 | 行业口径校验、跨章节比对 |
 | 合规层 | 本地审计日志；数据源与授权状态在文档标注 | 防篡改签名、权限模型、持牌源适配 |
-| 工程层 | 分页、截断、可组合、122 项契约测试；20 家 × 3 年批量重建；CI / Docker / demo | 托管演示、基准集 |
+| 工程层 | 分页、截断、可组合、127 项契约测试；20 家 × 3 年批量重建；CI / Docker / demo | 托管演示、基准集 |
 
 ## 数据与合规
 
@@ -238,6 +238,7 @@ Docker 镜像定义在 [`Dockerfile`](Dockerfile)，构建与运行命令见 [`d
 - 第二源来自新浪财经公开三表文本；先用于交叉核对，东方财富也缺值时才作为第二 fallback。两个结构化源都不覆盖 verified，也不提供页码。
 - `restatement` 表示 API 披露日晚于数据集公告日，可能是后发年报追溯/重分类；`restatement_material` 表示差异超过 25%，仍需人工核对合并范围与会计政策变更。
 - `scripts/fetch_report.py` 走巨潮资讯官方公告接口；**不得**把该接口用于商业再分发。
+- `data/audit.jsonl` 是本地审计日志，固定字段 `time` / `tool` / `args` / `status`；`args` 只保留股票代码、期间、指标等参数摘要，`items` 只记条件个数，路径统一脱敏为 `<path>`，不写完整返回体、页码原文或 `dataset_path`。该文件已被 git 与 Docker 忽略，发布 Release 或公开仓库前必须删除；边界见 [`SECURITY.md`](SECURITY.md)。
 - 生产环境应替换为持牌数据源（Wind、Choice、通联等）的适配层。
 - 本项目不构成投资建议；所有数值以原始年报为准。
 - 代码 MIT，但 PDF 解析依赖 PyMuPDF 为 AGPL-3.0/商业双许可；闭源商业分发前必须处理，见 [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)。

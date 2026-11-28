@@ -61,9 +61,9 @@ def _load(code: str, period: str, announce_date: str = ''):
         return None, _err('DATASET_NOT_FOUND', str(e))
 
 
-def _audit(tool: str, args: Dict[str, Any], status: str, evidence: Optional[List[str]] = None):
+def _audit(tool: str, args: Dict[str, Any], status: str):
     try:
-        append_audit(BASE, {'tool': tool, 'args': args, 'status': status, 'evidence': evidence or []})
+        append_audit(BASE, {'tool': tool, 'args': args, 'status': status})
     except OSError:
         # 只读部署或磁盘满时，审计失败不应阻断查询本身
         pass
@@ -229,8 +229,7 @@ def get_ratio(stock_code: str, period: str, ratio: str = '',
     for r in rows:
         r.setdefault('value_type', 'computed')
     _audit('get_ratio', {'stock_code': stock_code, 'period': period, 'ratio': ratio,
-                         'announce_date': announce_date}, 'ok',
-           [e for r in rows for e in r.get('evidence', [])])
+                         'announce_date': announce_date}, 'ok')
     if not rows:
         return _err('RATIO_NOT_FOUND', '没有匹配的比率', available=[r['ratio'] for r in ds['ratios']])
     facts_by_id = {f['evidence_id']: f for f in ds['facts']}
@@ -293,7 +292,7 @@ def get_evidence(evidence_id: str = '', stock_code: str = '', period: str = '',
                     statement=fact.get('statement'), subject_check=guard.model_dump(),
                     evidence_id=fact.get('evidence_id'))
     _audit('get_evidence', {'evidence_id': evidence_id, 'stock_code': stock_code,
-                            'period': period, 'metric': metric}, 'ok', [fact['evidence_id']])
+                            'period': period, 'metric': metric}, 'ok')
     return {'data': fact, 'evidence': _evidence_block(fact),
             'meta': {'dataset': ds['meta'].get('company', {}), 'dataset_path': ds['dir'],
                      'report_date': ds['meta'].get('report_date', ''),
@@ -355,8 +354,7 @@ def verify_fact(stock_code: str, period: str, metric: str, claimed_value: float,
     if restatement_match:
         _audit('verify_fact', {'stock_code': stock_code, 'period': period, 'metric': metric,
                                'claimed_value': claimed_f, 'tolerance': tolerance_f,
-                               'announce_date': announce_date}, 'restatement',
-               [fact['evidence_id'], structured['evidence_id']])
+                               'announce_date': announce_date}, 'restatement')
         cross = structured.get('cross_check') or {}
         return {'data': {'verdict': 'restatement_match',
                          'metric': metric,
@@ -384,7 +382,7 @@ def verify_fact(stock_code: str, period: str, metric: str, claimed_value: float,
     _audit('verify_fact', {'stock_code': stock_code, 'period': period, 'metric': metric,
                            'claimed_value': claimed_f, 'tolerance': tolerance_f,
                            'announce_date': announce_date},
-           'ok' if ok else 'mismatch', [fact['evidence_id']])
+           'ok' if ok else 'mismatch')
     is_structured = fact.get('evidence_level') == 'structured'
     if is_structured:
         source_quality = fact.get('quality') or {}
@@ -441,7 +439,7 @@ def get_source_comparison(stock_code: str, period: str, metric: str = '',
     material_review = _review_split(ds)
     _audit('get_source_comparison', {'stock_code': stock_code, 'period': period,
                                      'metric': metric, 'announce_date': announce_date},
-           'ok', [metric] if metric else [])
+           'ok')
     evidence = [{
         'provider': 'sina',
         'metric': r.get('metric'),
