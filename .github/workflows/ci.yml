@@ -46,6 +46,8 @@ jobs:
           python-version: "3.12"
       - name: Error code catalog
         run: python scripts/check_error_codes.py
+      - name: Report consistency
+        run: python scripts/check_reports.py
       - name: README consistency and clean-room commands
         run: python scripts/check_docs.py --execute
 

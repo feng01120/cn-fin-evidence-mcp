@@ -19,6 +19,7 @@ from fin_evidence.extract import statement_unit  # noqa: E402
 BASE = ROOT / 'data'
 PDF_DIR = BASE / 'raw'
 ALLOWED_STATEMENTS = {'合并资产负债表', '合并利润表', '合并现金流量表'}
+HARD_CHECKS = ('balance_identity', 'total_le_identity', 'cash_flow_identity', 'cash_roll')
 WARNING_CATEGORIES = {'check', 'structured', 'sina', 'general'}
 FINGERPRINT_RE = re.compile(r'^[0-9a-f]{64}$')
 
@@ -124,6 +125,8 @@ def main(argv=None) -> int:
     structured_metrics = 0
     structured_cross = {'pass': 0, 'restatement': 0, 'restatement_material': 0,
                         'warning': 0, 'missing': 0}
+    hard_total = 0
+    hard_pass = 0
     second_datasets = 0
     second_metrics = 0
     second_cross = {'pass': 0, 'restatement': 0, 'restatement_material': 0,
@@ -229,6 +232,9 @@ def main(argv=None) -> int:
                 if eid not in fact_ids:
                     errors.append(f'{code}/{period}/ratio-{rt.get("ratio")}: 引用不存在的 evidence {eid}')
         for c in checks:
+            if c.get('check') in HARD_CHECKS:
+                hard_total += 1
+                hard_pass += int(c.get('status') == 'pass')
             if c.get('status') == 'fail':
                 errors.append(f'{code}/{period}/check-{c.get("check")}: {c.get("detail")}')
             elif c.get('status') == 'warning':
@@ -333,6 +339,11 @@ def main(argv=None) -> int:
         'second_source_datasets': second_datasets,
         'second_source_metrics': second_metrics,
         'second_source_cross_check': second_cross,
+        'hard_checks': {
+            'total': hard_total,
+            'pass': hard_pass,
+            'pass_rate': round(hard_pass / hard_total, 4) if hard_total else 0.0,
+        },
         'material_failures': sorted(material_failures),
         'material_failure_count': len(material_failures),
         'reviewed_material_metrics': sorted(reviewed_material),
@@ -349,6 +360,7 @@ def main(argv=None) -> int:
                                               'structured_metrics', 'structured_cross_check',
                                               'second_source_datasets', 'second_source_metrics',
                                               'second_source_cross_check',
+                                              'hard_checks',
                                               'material_failure_count', 'reviewed_material_count',
                                               'error_count', 'warning_count', 'pass')}, ensure_ascii=False))
     if errors:

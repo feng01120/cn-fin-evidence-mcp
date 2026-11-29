@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-127%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-132%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -40,7 +40,7 @@ The demo shows the original 2025 total-assets value of China Shenhua (601088), a
 - 20 non-financial A-share companies, 2023–2025, 60 datasets.
 - 2,016 verified facts, 8,352 statement rows, 34 metric definitions, 9 ratios.
 - Audit result: **0 errors / 75 known warnings**; acceptance `true`.
-- Tests: **127 / 127 passed**.
+- Tests: **132 / 132 passed**.
 - Ten material restatement differences reviewed one by one: **10/10 confirmed true restatements, 0 extraction errors**.
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored. `data/audit_warning_baseline.json` stores only their categories and SHA-256 fingerprints; any new warning makes the audit exit 1, while resolved warnings are reported without failing.
@@ -63,6 +63,12 @@ Check that the error-code catalog matches the source `_err` calls:
 
 ```bash
 python3 scripts/check_error_codes.py
+```
+
+Check that the data-audit and acceptance reports agree on company, dataset, error/warning and hard-check counts:
+
+```bash
+python3 scripts/check_reports.py
 ```
 
 The full catalog of 19 structured error codes, trigger conditions and return shapes is in [`docs/ERROR_CODES.md`](docs/ERROR_CODES.md). CI runs `python3 scripts/check_docs.py --execute` to replay the README install commands in a temporary repository copy and isolated venv. Docker commands are documented separately in [`docs/DOCKER.md`](docs/DOCKER.md) and require a host that permits container namespaces.

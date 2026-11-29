@@ -21,6 +21,11 @@
     "unverified": 25,
     "missing": 0
   },
+  "hard_checks": {
+    "total": 240,
+    "pass": 240,
+    "pass_rate": 1.0
+  },
   "material_failures": [],
   "material_failure_count": 0,
   "reviewed_material_metrics": [
