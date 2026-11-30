@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "description": "核心证据黄金基准集：固定 12 个案例，覆盖 7 个 MCP 工具、4 类拒答、已复核重述与 structured 无页码边界。",
+  "cases": [
+    {
+      "id": "C01_LIST_COMPANIES",
+      "tool": "list_companies",
+      "args": {},
+      "expect": {
+        "data.length": 60,
+        "meta.count": 60,
+        "meta.structured_count": 1200,
+        "meta.second_source_count": 2040,
+        "quality.status": "pass"
+      }
+    },
+    {
+      "id": "C02_GET_STATEMENT_PAGE",
+      "tool": "get_statement",
+      "args": {
+        "stock_code": "600519",
+        "period": "2025",
+        "limit": 3
+      },
+      "expect": {
+        "data.items.length": 3,
+        "evidence.length": 3,
+        "evidence[0].page": 56,
+        "meta.total": 53,
+        "meta.next_cursor": "3",
+        "quality.status": "pass"
+      }
+    },
+    {
+      "id": "C03_GET_RATIO_FORMULA",
+      "tool": "get_ratio",
+      "args": {
+        "stock_code": "600519",
+        "period": "2025",
+        "ratio": "毛利率"
+      },
+      "expect": {
+        "data.ratios.length": 1,
+        "data.ratios[0].ratio": "gross_margin",
+        "data.ratios[0].value_type": "computed",
+        "evidence.length": 2,
+        "evidence[0].page": 61,
+        "quality.status": "pass"
+      }
+    },
+    {
+      "id": "C04_GET_EVIDENCE_VERIFIED",
+      "tool": "get_evidence",
+      "args": {
+        "stock_code": "600519",
+        "period": "2025",
+        "metric": "revenue"
+      },
+      "expect": {
+        "data.evidence_id": "600519-2025-revenue",
+        "data.evidence_level": "verified",
+        "data.value": 168838102514.79,
+        "evidence[0].page": 61,
+        "quality.status": "pass"
+      }
+    },
+    {
+      "id": "C05_GET_EVIDENCE_STRUCTURED_NO_PAGE",
+      "tool": "get_evidence",
+      "args": {
+        "evidence_id": "600519-2025-cash-structured"
+      },
+      "expect": {
+        "data.evidence_level": "structured",
+        "data.page": null,
+        "evidence.length": 0,
+        "quality.status": "warning"
+      },
+      "flags": [
+        "structured_no_page"
+      ]
+    },
+    {
+      "id": "C06_VERIFY_CONFIRMED_RESTATEMENT",
+      "tool": "verify_fact",
+      "args": {
+        "stock_code": "601088",
+        "period": "2025",
+        "metric": "total_assets",
+        "claimed_value": 903830
+      },
+      "expect": {
+        "data.verdict": "restatement_match",
+        "data.actual_value": 627761.0,
+        "data.restated_value": 903830.0,
+        "meta.reviewed_restatement": true,
+        "evidence[0].page": 148,
+        "quality.status": "warning"
+      },
+      "flags": [
+        "reviewed_restatement"
+      ]
+    },
+    {
+      "id": "C07_SOURCE_COMPARISON_RESTATEMENT",
+      "tool": "get_source_comparison",
+      "args": {
+        "stock_code": "601088",
+        "period": "2025",
+        "metric": "total_assets"
+      },
+      "expect": {
+        "data.metrics.total_assets.status": "restatement_material",
+        "meta.provider": "sina",
+        "quality.status": "pass_with_restatement"
+      }
+    },
+    {
+      "id": "C08_QUALITY_REPORT",
+      "tool": "get_quality_report",
+      "args": {
+        "stock_code": "600519",
+        "period": "2025"
+      },
+      "expect": {
+        "data.counts.fail": 0,
+        "data.structured_overlay": true,
+        "data.second_source_status": "pass",
+        "quality.status": "warning"
+      }
+    },
+    {
+      "id": "R01_METRIC_REFUSAL",
+      "tool": "get_evidence",
+      "args": {
+        "stock_code": "600519",
+        "period": "2025",
+        "metric": "not_exist"
+      },
+      "expect": {
+        "error.code": "METRIC_NOT_FOUND",
+        "data": null,
+        "evidence.length": 0,
+        "quality.status": "fail"
+      },
+      "refusal_class": "unknown_metric"
+    },
+    {
+      "id": "R02_EVIDENCE_ID_REFUSAL",
+      "tool": "get_evidence",
+      "args": {
+        "evidence_id": "600519-2025-not_exist"
+      },
+      "expect": {
+        "error.code": "EVIDENCE_NOT_FOUND",
+        "data": null,
+        "evidence.length": 0,
+        "quality.status": "fail"
+      },
+      "refusal_class": "unknown_evidence_id"
+    },
+    {
+      "id": "R03_DATASET_REFUSAL",
+      "tool": "get_evidence",
+      "args": {
+        "stock_code": "999999",
+        "period": "2025",
+        "metric": "total_assets"
+      },
+      "expect": {
+        "error.code": "DATASET_NOT_FOUND",
+        "data": null,
+        "evidence.length": 0,
+        "quality.status": "fail"
+      },
+      "refusal_class": "unknown_dataset"
+    },
+    {
+      "id": "R04_RATIO_REFUSAL",
+      "tool": "get_ratio",
+      "args": {
+        "stock_code": "600519",
+        "period": "2025",
+        "ratio": "不存在"
+      },
+      "expect": {
+        "error.code": "RATIO_NOT_FOUND",
+        "data": null,
+        "evidence.length": 0,
+        "quality.status": "fail"
+      },
+      "refusal_class": "unknown_ratio"
+    }
+  ]
+}

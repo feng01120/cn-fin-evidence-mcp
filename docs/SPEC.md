@@ -46,11 +46,12 @@
 - `get_source_comparison` 并排返回 verified / 东方财富 / 新浪三源值与差异；三源不一致不自动改写任何一方。
 - 科目拦截同时校验指标、报表归属、科目别名；错误报表直接返回 `SUBJECT_MISMATCH`。
 - 公开工具 schema 由 [`tool_schema.json`](tool_schema.json) 快照锁定；工具名、描述、输入/输出 schema 的任何变化都必须显式更新快照并审阅 diff，CI 与门禁会拒绝未同步的版本。
+- 核心证据黄金基准集固定 12 个案例，覆盖 7 个工具、4 类拒答、1 条已复核重述与 1 条 structured 无页码；`scripts/run_evidence_benchmark.py` 生成 `data/benchmark_report.json`，预期错误码、页码或质量状态不符即失败。
 
 ## 当前落地（v0.2.4 试点）
 
 - 20 家非金融公司 × 2023–2025 年，60 个数据集；全部 `verified`、`quality_gate=pass`；5 个数据集 `cross_source_gate=pass_with_restatement`（10 个已复核真实追溯），其余 55 个 `pass`，fail 0。
-- 2,016 条 facts、8,352 条 rows；60 份年报 PDF；141 项契约测试。
+- 2,016 条 facts、8,352 条 rows；60 份年报 PDF；144 项契约测试。
 - wheel 与 sdist 内置 2 家公司 / 6 个数据集 demo 与 `material_review.json`；CI 的 `wheel-demo` / `sdist-demo` 作业分别在隔离 venv 中验证 demo、已复核重述识别与 `pip check`。
 - 验收：随机 20 条证据 20/20 命中；4 项硬勾稽 240/240 pass；行级审计 0 error / 75 warning；`material_failure_count=0`、`reviewed_material_count=10`；`acceptance=true`。
 - structured：60/60 数据集、1,200 指标；1,123 一致、46 追溯、10 重大追溯（已复核，`pass_with_restatement`）、21 无法核对；普通条目无页码证据只作 warning。

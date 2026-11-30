@@ -33,6 +33,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Demo smoke
         run: fin-evidence --data data demo > /tmp/demo.txt && grep -q "pass_with_restatement" /tmp/demo.txt
+      - name: Evidence benchmark
+        run: python scripts/run_evidence_benchmark.py
       - name: MCP stdio smoke
         run: python scripts/smoke_mcp.py
 

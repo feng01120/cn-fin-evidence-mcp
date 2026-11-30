@@ -1,0 +1,459 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "cases_file": "benchmark/evidence_cases.json",
+  "cases_total": 12,
+  "passed": 12,
+  "failed": 0,
+  "pass_rate": 1.0,
+  "coverage": {
+    "tools": [
+      "get_evidence",
+      "get_quality_report",
+      "get_ratio",
+      "get_source_comparison",
+      "get_statement",
+      "list_companies",
+      "verify_fact"
+    ],
+    "tool_count": 7,
+    "refusal_classes": [
+      "unknown_dataset",
+      "unknown_evidence_id",
+      "unknown_metric",
+      "unknown_ratio"
+    ],
+    "refusal_class_count": 4,
+    "reviewed_restatement": 1,
+    "structured_no_page": 1
+  },
+  "failures": [],
+  "results": [
+    {
+      "id": "C01_LIST_COMPANIES",
+      "tool": "list_companies",
+      "status": "pass",
+      "checks": [
+        {
+          "path": "data.length",
+          "ok": true,
+          "expected": 60,
+          "actual": 60
+        },
+        {
+          "path": "meta.count",
+          "ok": true,
+          "expected": 60,
+          "actual": 60
+        },
+        {
+          "path": "meta.structured_count",
+          "ok": true,
+          "expected": 1200,
+          "actual": 1200
+        },
+        {
+          "path": "meta.second_source_count",
+          "ok": true,
+          "expected": 2040,
+          "actual": 2040
+        },
+        {
+          "path": "quality.status",
+          "ok": true,
+          "expected": "pass",
+          "actual": "pass"
+        }
+      ],
+      "mismatches": []
+    },
+    {
+      "id": "C02_GET_STATEMENT_PAGE",
+      "tool": "get_statement",
+      "status": "pass",
+      "checks": [
+        {
+          "path": "data.items.length",
+          "ok": true,
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "path": "evidence.length",
+          "ok": true,
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "path": "evidence[0].page",
+          "ok": true,
+          "expected": 56,
+          "actual": 56
+        },
+        {
+          "path": "meta.total",
+          "ok": true,
+          "expected": 53,
+          "actual": 53
+        },
+        {
+          "path": "meta.next_cursor",
+          "ok": true,
+          "expected": "3",
+          "actual": "3"
+        },
+        {
+          "path": "quality.status",
+          "ok": true,
+          "expected": "pass",
+          "actual": "pass"
+        }
+      ],
+      "mismatches": []
+    },
+    {
+      "id": "C03_GET_RATIO_FORMULA",
+      "tool": "get_ratio",
+      "status": "pass",
+      "checks": [
+        {
+          "path": "data.ratios.length",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "path": "data.ratios[0].ratio",
+          "ok": true,
+          "expected": "gross_margin",
+          "actual": "gross_margin"
+        },
+        {
+          "path": "data.ratios[0].value_type",
+          "ok": true,
+          "expected": "computed",
+          "actual": "computed"
+        },
+        {
+          "path": "evidence.length",
+          "ok": true,
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "path": "evidence[0].page",
+          "ok": true,
+          "expected": 61,
+          "actual": 61
+        },
+        {
+          "path": "quality.status",
+          "ok": true,
+          "expected": "pass",
+          "actual": "pass"
+        }
+      ],
+      "mismatches": []
+    },
+    {
+      "id": "C04_GET_EVIDENCE_VERIFIED",
+      "tool": "get_evidence",
+      "status": "pass",
+      "checks": [
+        {
+          "path": "data.evidence_id",
+          "ok": true,
+          "expected": "600519-2025-revenue",
+          "actual": "600519-2025-revenue"
+        },
+        {
+          "path": "data.evidence_level",
+          "ok": true,
+          "expected": "verified",
+          "actual": "verified"
+        },
+        {
+          "path": "data.value",
+          "ok": true,
+          "expected": 168838102514.79,
+          "actual": 168838102514.79
+        },
+        {
+          "path": "evidence[0].page",
+          "ok": true,
+          "expected": 61,
+          "actual": 61
+        },
+        {
+          "path": "quality.status",
+          "ok": true,
+          "expected": "pass",
+          "actual": "pass"
+        }
+      ],
+      "mismatches": []
+    },
+    {
+      "id": "C05_GET_EVIDENCE_STRUCTURED_NO_PAGE",
+      "tool": "get_evidence",
+      "status": "pass",
+      "checks": [
+        {
+          "path": "data.evidence_level",
+          "ok": true,
+          "expected": "structured",
+          "actual": "structured"
+        },
+        {
+          "path": "data.page",
+          "ok": true,
+          "expected": null,
+          "actual": null
+        },
+        {
+          "path": "evidence.length",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "path": "quality.status",
+          "ok": true,
+          "expected": "warning",
+          "actual": "warning"
+        }
+      ],
+      "mismatches": []
+    },
+    {
+      "id": "C06_VERIFY_CONFIRMED_RESTATEMENT",
+      "tool": "verify_fact",
+      "status": "pass",
+      "checks": [
+        {
+          "path": "data.verdict",
+          "ok": true,
+          "expected": "restatement_match",
+          "actual": "restatement_match"
+        },
+        {
+          "path": "data.actual_value",
+          "ok": true,
+          "expected": 627761.0,
+          "actual": 627761.0
+        },
+        {
+          "path": "data.restated_value",
+          "ok": true,
+          "expected": 903830.0,
+          "actual": 903830.0
+        },
+        {
+          "path": "meta.reviewed_restatement",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "path": "evidence[0].page",
+          "ok": true,
+          "expected": 148,
+          "actual": 148
+        },
+        {
+          "path": "quality.status",
+          "ok": true,
+          "expected": "warning",
+          "actual": "warning"
+        }
+      ],
+      "mismatches": []
+    },
+    {
+      "id": "C07_SOURCE_COMPARISON_RESTATEMENT",
+      "tool": "get_source_comparison",
+      "status": "pass",
+      "checks": [
+        {
+          "path": "data.metrics.total_assets.status",
+          "ok": true,
+          "expected": "restatement_material",
+          "actual": "restatement_material"
+        },
+        {
+          "path": "meta.provider",
+          "ok": true,
+          "expected": "sina",
+          "actual": "sina"
+        },
+        {
+          "path": "quality.status",
+          "ok": true,
+          "expected": "pass_with_restatement",
+          "actual": "pass_with_restatement"
+        }
+      ],
+      "mismatches": []
+    },
+    {
+      "id": "C08_QUALITY_REPORT",
+      "tool": "get_quality_report",
+      "status": "pass",
+      "checks": [
+        {
+          "path": "data.counts.fail",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "path": "data.structured_overlay",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "path": "data.second_source_status",
+          "ok": true,
+          "expected": "pass",
+          "actual": "pass"
+        },
+        {
+          "path": "quality.status",
+          "ok": true,
+          "expected": "warning",
+          "actual": "warning"
+        }
+      ],
+      "mismatches": []
+    },
+    {
+      "id": "R01_METRIC_REFUSAL",
+      "tool": "get_evidence",
+      "status": "pass",
+      "checks": [
+        {
+          "path": "error.code",
+          "ok": true,
+          "expected": "METRIC_NOT_FOUND",
+          "actual": "METRIC_NOT_FOUND"
+        },
+        {
+          "path": "data",
+          "ok": true,
+          "expected": null,
+          "actual": null
+        },
+        {
+          "path": "evidence.length",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "path": "quality.status",
+          "ok": true,
+          "expected": "fail",
+          "actual": "fail"
+        }
+      ],
+      "mismatches": []
+    },
+    {
+      "id": "R02_EVIDENCE_ID_REFUSAL",
+      "tool": "get_evidence",
+      "status": "pass",
+      "checks": [
+        {
+          "path": "error.code",
+          "ok": true,
+          "expected": "EVIDENCE_NOT_FOUND",
+          "actual": "EVIDENCE_NOT_FOUND"
+        },
+        {
+          "path": "data",
+          "ok": true,
+          "expected": null,
+          "actual": null
+        },
+        {
+          "path": "evidence.length",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "path": "quality.status",
+          "ok": true,
+          "expected": "fail",
+          "actual": "fail"
+        }
+      ],
+      "mismatches": []
+    },
+    {
+      "id": "R03_DATASET_REFUSAL",
+      "tool": "get_evidence",
+      "status": "pass",
+      "checks": [
+        {
+          "path": "error.code",
+          "ok": true,
+          "expected": "DATASET_NOT_FOUND",
+          "actual": "DATASET_NOT_FOUND"
+        },
+        {
+          "path": "data",
+          "ok": true,
+          "expected": null,
+          "actual": null
+        },
+        {
+          "path": "evidence.length",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "path": "quality.status",
+          "ok": true,
+          "expected": "fail",
+          "actual": "fail"
+        }
+      ],
+      "mismatches": []
+    },
+    {
+      "id": "R04_RATIO_REFUSAL",
+      "tool": "get_ratio",
+      "status": "pass",
+      "checks": [
+        {
+          "path": "error.code",
+          "ok": true,
+          "expected": "RATIO_NOT_FOUND",
+          "actual": "RATIO_NOT_FOUND"
+        },
+        {
+          "path": "data",
+          "ok": true,
+          "expected": null,
+          "actual": null
+        },
+        {
+          "path": "evidence.length",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "path": "quality.status",
+          "ok": true,
+          "expected": "fail",
+          "actual": "fail"
+        }
+      ],
+      "mismatches": []
+    }
+  ]
+}
