@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-138%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-141%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -40,7 +40,7 @@ The demo shows the original 2025 total-assets value of China Shenhua (601088), a
 - 20 non-financial A-share companies, 2023–2025, 60 datasets.
 - 2,016 verified facts, 8,352 statement rows, 34 metric definitions, 9 ratios.
 - Audit result: **0 errors / 75 known warnings**; acceptance `true`.
-- Tests: **138 / 138 passed**.
+- Tests: **141 / 141 passed**.
 - Ten material restatement differences reviewed one by one: **10/10 confirmed true restatements, 0 extraction errors**.
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored. `data/audit_warning_baseline.json` stores only their categories and SHA-256 fingerprints; any new warning makes the audit exit 1, while resolved warnings are reported without failing.
@@ -64,6 +64,14 @@ Check the MCP client configuration examples (`mcpServers` / `servers` structure,
 ```bash
 python3 scripts/check_client_examples.py
 ```
+
+Check the public tool schema snapshot (names, descriptions, input and output schemas for all 7 tools):
+
+```bash
+python3 scripts/check_tool_schema.py
+```
+
+The snapshot lives in [`docs/tool_schema.json`](docs/tool_schema.json). Any change to a tool name, description, input schema or output schema must be made explicitly with `python3 scripts/check_tool_schema.py --update`, and the diff must be reviewed before commit. The default check and CI reject an unsynchronized snapshot; public contracts cannot be changed silently.
 
 Check that the error-code catalog matches the source `_err` calls:
 

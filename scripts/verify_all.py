@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""完整验收入口：编译 → 单元测试 → 数据审计 → 20 条证据验收 → 报告一致性 → MCP stdio 冒烟 → 文档检查 → 错误码目录。
+"""完整验收入口：编译 → 单元测试 → 数据审计 → 20 条证据验收 → 报告一致性 → 工具 schema 快照 → MCP stdio 冒烟 → 文档检查 → 错误码目录。
 
 任一步失败立即停止，返回该步退出码；全部通过时打印每一步 PASS 与总耗时。
 """
@@ -27,6 +27,7 @@ STEPS = [
                            'data/audit_warning_baseline.json']),
     ('acceptance', '20 条证据验收', [sys.executable, 'scripts/accept_20.py']),
     ('reports', '报告一致性', [sys.executable, 'scripts/check_reports.py']),
+    ('schema', '工具 schema 快照', [sys.executable, 'scripts/check_tool_schema.py']),
     ('mcp_smoke', 'MCP stdio 冒烟', [sys.executable, 'scripts/smoke_mcp.py']),
     ('docs', '文档一致性', [sys.executable, 'scripts/check_docs.py']),
     ('error_codes', '错误码目录', [sys.executable, 'scripts/check_error_codes.py']),
