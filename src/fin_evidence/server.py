@@ -64,8 +64,8 @@ def _load(code: str, period: str, announce_date: str = ''):
 def _audit(tool: str, args: Dict[str, Any], status: str):
     try:
         append_audit(BASE, {'tool': tool, 'args': args, 'status': status})
-    except OSError:
-        # 只读部署或磁盘满时，审计失败不应阻断查询本身
+    except (OSError, ValueError):
+        # 只读部署、磁盘满或日志尾部损坏时，审计失败不应阻断查询本身
         pass
 
 

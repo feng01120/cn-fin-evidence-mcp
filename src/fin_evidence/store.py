@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 """本地数据集读写与审计日志。"""
 
+import hashlib
 import json
 import os
 import re
+import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -372,6 +374,10 @@ AUDIT_ARG_KEYS = frozenset({
     'announce_date', 'ratio', 'evidence_id', 'metric', 'claimed_value', 'tolerance',
 })
 _PATH_MARKERS = ('/', '\\', '~', '／', '＼')
+AUDIT_GENESIS = '0' * 64
+AUDIT_CHAIN_FIELDS = ('time', 'tool', 'args', 'status', 'prev_hash')
+AUDIT_FIELDS = frozenset(AUDIT_CHAIN_FIELDS + ('record_hash',))
+_AUDIT_LOCK = threading.Lock()
 
 
 def summarize_audit_args(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -399,18 +405,64 @@ def summarize_audit_args(args: Dict[str, Any]) -> Dict[str, Any]:
     return summary
 
 
+def audit_record_hash(record: Dict[str, Any]) -> str:
+    """按固定字段和排序序列化后计算 SHA-256；不含 record_hash 自身。"""
+    payload = {key: record.get(key) for key in AUDIT_CHAIN_FIELDS}
+    text = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                      separators=(',', ':'))
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def _last_audit_hash(path: Path) -> str:
+    """返回最后一条哈希记录的 record_hash；旧格式尾部则从新链首开始。"""
+    if not path.exists():
+        return AUDIT_GENESIS
+    last = None
+    last_hash = None
+    with path.open('r', encoding='utf-8') as f:
+        for line in f:
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError('audit log last record is not valid JSON: %s' % exc)
+            if not isinstance(record, dict):
+                raise ValueError('audit log record must be a JSON object')
+            last = record
+            if 'record_hash' in record:
+                last_hash = record['record_hash']
+    if last is None:
+        return AUDIT_GENESIS
+    if 'record_hash' in last:
+        value = last.get('record_hash')
+        if not isinstance(value, str) or not re.fullmatch(r'[0-9a-f]{64}', value):
+            raise ValueError('audit log record_hash must be 64 lowercase hex characters')
+        return value
+    if 'prev_hash' in last:
+        raise ValueError('audit log tail has prev_hash without record_hash')
+    if last_hash is not None:
+        raise ValueError('legacy audit record appears after a hashed chain')
+    # T21 之前写入的旧记录没有哈希；新链从全零前驱重新开始。
+    return AUDIT_GENESIS
+
+
 def append_audit(base: Path, record: Dict[str, Any]) -> None:
-    """写入固定四字段审计记录：time / tool / args / status。"""
+    """写入固定字段审计记录，并串到上一条的 record_hash 上。"""
     unexpected = sorted(set(record) - {'tool', 'args', 'status'})
     if unexpected:
         raise ValueError('audit record fields not allowed: %s' % ', '.join(unexpected))
     base = Path(base)
     base.mkdir(parents=True, exist_ok=True)
-    record = {
-        'time': datetime.now().astimezone().isoformat(timespec='seconds'),
-        'tool': str(record.get('tool') or '')[:AUDIT_TEXT_LIMIT],
-        'args': summarize_audit_args(record.get('args') or {}),
-        'status': str(record.get('status') or '')[:AUDIT_TEXT_LIMIT],
-    }
-    with (base / 'audit.jsonl').open('a', encoding='utf-8') as f:
-        f.write(json.dumps(record, ensure_ascii=False) + '\n')
+    path = base / 'audit.jsonl'
+    with _AUDIT_LOCK:
+        item = {
+            'time': datetime.now().astimezone().isoformat(timespec='seconds'),
+            'tool': str(record.get('tool') or '')[:AUDIT_TEXT_LIMIT],
+            'args': summarize_audit_args(record.get('args') or {}),
+            'status': str(record.get('status') or '')[:AUDIT_TEXT_LIMIT],
+            'prev_hash': _last_audit_hash(path),
+        }
+        item['record_hash'] = audit_record_hash(item)
+        with path.open('a', encoding='utf-8') as f:
+            f.write(json.dumps(item, ensure_ascii=False) + '\n')

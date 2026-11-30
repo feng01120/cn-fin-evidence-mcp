@@ -6,7 +6,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-144%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-148%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -63,7 +63,7 @@ fin-evidence --data data demo
 | 指标覆盖 | 34 个指标定义（31 个必需）、9 个比率 |
 | 当前验收 | 随机 20 条证据 20/20 命中；行级审计 0 error / 75 warning；`acceptance=true` |
 | 核心证据基准 | 12 个固定案例覆盖 7 个工具、4 类拒答、1 条已复核重述与 1 条 structured 无页码 |
-| 单元/契约测试 | 144 / 144 通过 |
+| 单元/契约测试 | 148 / 148 通过 |
 
 ## 当前验收结果（可复跑）
 
@@ -73,7 +73,7 @@ fin-evidence --data data demo
 python3 scripts/verify_all.py
 ```
 
-依次运行编译检查、144 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、核心证据黄金基准集、审计/验收报告一致性、工具 schema 快照、MCP stdio 冒烟、文档检查与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
+依次运行编译检查、148 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、核心证据黄金基准集、审计日志哈希链、审计/验收报告一致性、工具 schema 快照、MCP stdio 冒烟、文档检查与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
 
 核心证据黄金基准集（固定 12 个案例，覆盖 7 个工具、4 类拒答、1 条已复核重述与 1 条 structured 无页码）：
 
@@ -113,6 +113,12 @@ python3 scripts/check_tool_schema.py
 
 ```bash
 python3 scripts/check_error_codes.py
+```
+
+审计日志哈希链校验（新记录必须逐条匹配 `prev_hash` 与 `record_hash`；T21 前无哈希的旧日志需要显式允许为未校验前缀）：
+
+```bash
+python3 scripts/verify_audit_log.py --allow-legacy
 ```
 
 CI 会以 `python3 scripts/check_docs.py --execute` 在临时仓库副本和独立 venv 中重新执行 README 的安装命令；Docker 命令单独见 [`docs/DOCKER.md`](docs/DOCKER.md)，需要支持容器命名空间的宿主机。
@@ -259,8 +265,8 @@ Docker 镜像定义在 [`Dockerfile`](Dockerfile)，构建与运行命令见 [`d
 | 溯源层 | 六元组 + 原文片段 + bbox；行级科目也做页内命中；缺证据拒答 | 跨章节正文一致性校验 |
 | 工具层 | 七个只读工具，按报表/维度拆分，双 Schema 结构化 | 批量导出 |
 | 校验层 | 4 项勾稽 + 0 值三分类 + 同比异常 + 科目三重拦截 + 披露日追溯分级 | 行业口径校验、跨章节比对 |
-| 合规层 | 本地审计日志；数据源与授权状态在文档标注 | 防篡改签名、权限模型、持牌源适配 |
-| 工程层 | 分页、截断、可组合、144 项契约测试；20 家 × 3 年批量重建；核心证据基准集；CI / Docker / demo | 托管演示 |
+| 合规层 | 本地审计日志 + SHA-256 哈希链；数据源与授权状态在文档标注 | 外部签名/锚点、权限模型、持牌源适配 |
+| 工程层 | 分页、截断、可组合、148 项契约测试；20 家 × 3 年批量重建；核心证据基准集；CI / Docker / demo | 托管演示 |
 
 ## 数据与合规
 
@@ -269,7 +275,7 @@ Docker 镜像定义在 [`Dockerfile`](Dockerfile)，构建与运行命令见 [`d
 - 第二源来自新浪财经公开三表文本；先用于交叉核对，东方财富也缺值时才作为第二 fallback。两个结构化源都不覆盖 verified，也不提供页码。
 - `restatement` 表示 API 披露日晚于数据集公告日，可能是后发年报追溯/重分类；`restatement_material` 表示差异超过 25%，仍需人工核对合并范围与会计政策变更。
 - `scripts/fetch_report.py` 走巨潮资讯官方公告接口；**不得**把该接口用于商业再分发。
-- `data/audit.jsonl` 是本地审计日志，固定字段 `time` / `tool` / `args` / `status`；`args` 只保留股票代码、期间、指标等参数摘要，`items` 只记条件个数，路径统一脱敏为 `<path>`，不写完整返回体、页码原文或 `dataset_path`。该文件已被 git 与 Docker 忽略，发布 Release 或公开仓库前必须删除；边界见 [`SECURITY.md`](SECURITY.md)。
+- `data/audit.jsonl` 是本地审计日志，固定字段 `time` / `tool` / `args` / `status` / `prev_hash` / `record_hash`；`args` 只保留股票代码、期间、指标等参数摘要，`items` 只记条件个数，路径统一脱敏为 `<path>`，不写完整返回体、页码原文或 `dataset_path`。每条新记录用 SHA-256 串到上一条，首条前驱为 64 个 0；该文件已被 git 与 Docker 忽略，发布 Release 或公开仓库前必须删除，边界见 [`SECURITY.md`](SECURITY.md)。
 - 生产环境应替换为持牌数据源（Wind、Choice、通联等）的适配层。
 - 本项目不构成投资建议；所有数值以原始年报为准。
 - 代码 MIT，但 PDF 解析依赖 PyMuPDF 为 AGPL-3.0/商业双许可；闭源商业分发前必须处理，见 [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)。
@@ -318,7 +324,7 @@ docs/            # 审计、规格、逐项重述审查
 - **v0.2.2（已完成）**：structured 追溯分级、新浪第二源三源比对、抽取锚点/列/单位修复。
 - **v0.2.3（已完成）**：新浪扩展到 34 指标并成为第二 fallback；10 个重大追溯指标升级为 fail；raw PDF 随包。
 - **v0.2.4（已完成）**：10 条重大追溯逐项复核；已复核 material 改记 `pass_with_restatement`，未复核仍 fail；原始两套口径并列保存；GitHub 发布形态、CI、Docker、30 秒 demo。
-- **v0.3**：跨章节一致性、扫描件 OCR、第二源进入覆盖层前的准入规则、审计日志哈希链。
+- **v0.3**：跨章节一致性、扫描件 OCR、第二源进入覆盖层前的准入规则、审计日志外部签名/锚点。
 - **v1.0**：持牌数据源适配、多期对比、行业模板、可复现的评估报告。
 
 ## 发布

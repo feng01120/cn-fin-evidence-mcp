@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-144%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-148%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -40,7 +40,7 @@ The demo shows the original 2025 total-assets value of China Shenhua (601088), a
 - 20 non-financial A-share companies, 2023–2025, 60 datasets.
 - 2,016 verified facts, 8,352 statement rows, 34 metric definitions, 9 ratios.
 - Audit result: **0 errors / 75 known warnings**; acceptance `true`.
-- Tests: **144 / 144 passed**.
+- Tests: **148 / 148 passed**.
 - Ten material restatement differences reviewed one by one: **10/10 confirmed true restatements, 0 extraction errors**.
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored. `data/audit_warning_baseline.json` stores only their categories and SHA-256 fingerprints; any new warning makes the audit exit 1, while resolved warnings are reported without failing.
@@ -85,6 +85,12 @@ Check that the error-code catalog matches the source `_err` calls:
 
 ```bash
 python3 scripts/check_error_codes.py
+```
+
+Verify the local audit-log hash chain (new records must match both `prev_hash` and `record_hash`; pre-T21 unhashed logs require an explicit unverified-prefix allowance):
+
+```bash
+python3 scripts/verify_audit_log.py --allow-legacy
 ```
 
 Check that the data-audit and acceptance reports agree on company, dataset, error/warning and hard-check counts:
@@ -145,8 +151,8 @@ The Docker image is defined in [`Dockerfile`](Dockerfile); build and run command
 - Not investment advice; values are only authoritative when they match the original annual report.
 - Only text-based PDFs are supported. Scanned reports are out of scope.
 - No banks, insurers or securities firms yet.
-- Cross-chapter consistency, OCR, licensed data adapters and audit-log hash chains are roadmap items.
-- Local `data/audit.jsonl` keeps only `time` / `tool` / `args` / `status`; free-text arguments are summarized, path-like values are redacted, and response bodies, page text and snippets are never written. Delete it before publishing; see [`SECURITY.md`](SECURITY.md).
+- Cross-chapter consistency, OCR, licensed data adapters and external audit-log signatures/anchors are roadmap items.
+- Local `data/audit.jsonl` keeps only `time` / `tool` / `args` / `status` / `prev_hash` / `record_hash`; each new record is chained with SHA-256, free-text arguments are summarized, path-like values are redacted, and response bodies, page text and snippets are never written. Delete it before publishing; see [`SECURITY.md`](SECURITY.md).
 - PDFs are not committed to git; the full PDF bundle is a Release asset.
 
 ## Data and redistribution

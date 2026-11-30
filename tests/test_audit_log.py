@@ -16,7 +16,7 @@ import fin_evidence.server as srv
 import fin_evidence.store as store
 
 DEMO_COMPANY = ROOT / 'src' / 'fin_evidence' / 'demo_data' / '600519'
-RECORD_FIELDS = {'time', 'tool', 'args', 'status'}
+RECORD_FIELDS = {'time', 'tool', 'args', 'status', 'prev_hash', 'record_hash'}
 
 
 class TestAuditLog(unittest.TestCase):
@@ -44,6 +44,8 @@ class TestAuditLog(unittest.TestCase):
         self.assertEqual(record['status'], 'ok')
         self.assertEqual(record['args']['items'], {'count': 1})
         self.assertEqual(record['args']['stock_code'], '600519')
+        self.assertEqual(record['prev_hash'], store.AUDIT_GENESIS)
+        self.assertEqual(record['record_hash'], store.audit_record_hash(record))
         payload = json.dumps(record, ensure_ascii=False)
         for evidence in result['evidence']:
             self.assertNotIn(evidence['snippet'], payload)
