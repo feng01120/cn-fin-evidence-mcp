@@ -33,11 +33,11 @@ def render_doc(rows):
 
 
 class TestCheckErrorCodes(unittest.TestCase):
-    def test_current_catalog_covers_source_with_nineteen_codes(self):
+    def test_current_catalog_covers_source_with_twenty_codes(self):
         source_text = SOURCE.read_text(encoding='utf-8')
         codes = check_error_codes.extract_source_codes(source_text)
-        self.assertEqual(len(set(codes)), 19)
-        self.assertEqual(len(set(codes)), 19)
+        self.assertEqual(len(set(codes)), 20)
+        self.assertEqual(len(set(codes)), 20)
         self.assertEqual(
             check_error_codes.check(source_text, DOC.read_text(encoding='utf-8')), [])
 

@@ -74,10 +74,30 @@ def save_dataset(base: Path, facts: List[Evidence], rows: List[RawRow],
     return d
 
 
-def _read(path: Path, default):
+class DatasetInvalidError(ValueError):
+    """数据集 JSON 存在但无法解析，或根节点类型不符合约定。"""
+
+    def __init__(self, path: Path, reason: str):
+        self.file = Path(path).name
+        super().__init__('%s %s' % (self.file, reason))
+
+
+_TYPE_LABELS = {dict: '对象', list: '数组'}
+
+
+def _read(path: Path, default, expected_type=None):
     if not path.exists():
         return default
-    return json.loads(path.read_text(encoding='utf-8'))
+    try:
+        payload = json.loads(path.read_text(encoding='utf-8'))
+    except json.JSONDecodeError as exc:
+        raise DatasetInvalidError(path, '不是合法 JSON（第 %d 行）' % exc.lineno) from exc
+    except UnicodeDecodeError as exc:
+        raise DatasetInvalidError(path, '不是 UTF-8 编码') from exc
+    if expected_type is not None and not isinstance(payload, expected_type):
+        label = _TYPE_LABELS.get(expected_type, expected_type.__name__)
+        raise DatasetInvalidError(path, 'JSON 根节点必须是%s' % label)
+    return payload
 
 
 def structured_fact(meta: Dict[str, Any], entry: Dict[str, Any],
@@ -200,16 +220,18 @@ def load_dataset(base: Path, code: str, period: str, announce_date: str = '') ->
     d = dataset_dir(base, code, period, announce_date)
     if not (d / 'meta.json').exists():
         raise FileNotFoundError('%s/%s 数据集不存在' % (code, period))
-    meta = _read(d / 'meta.json', {})
-    structured_doc = _read(d / 'structured.json', {})
-    structured = structured_doc.get('metrics', {}) if isinstance(structured_doc, dict) else {}
+    meta = _read(d / 'meta.json', None, dict)
+    facts = _read(d / 'facts.json', [], list)
+    # 先校验核心 meta/facts，损坏的附加文件也可能让下游工具拿到半成品。
+    structured_doc = _read(d / 'structured.json', {}, dict)
+    structured = structured_doc.get('metrics', {})
     structured_facts = [structured_fact(
         meta, e, review.is_confirmed(base, meta.get('company', {}).get('code', ''),
                                     meta.get('period', ''), metric))
         for metric, e in structured.items()]
-    sina_doc = _read(d / 'sina.json', {})
-    sina_metrics = sina_doc.get('metrics', {}) if isinstance(sina_doc, dict) else {}
-    sina_comparison = sina_doc.get('comparison', {}) if isinstance(sina_doc, dict) else {}
+    sina_doc = _read(d / 'sina.json', {}, dict)
+    sina_metrics = sina_doc.get('metrics', {})
+    sina_comparison = sina_doc.get('comparison', {})
     sina_facts = [sina_fact(
         meta, e, sina_comparison.get(metric),
         review.is_confirmed(base, meta.get('company', {}).get('code', ''),
@@ -217,10 +239,10 @@ def load_dataset(base: Path, code: str, period: str, announce_date: str = '') ->
         for metric, e in sina_metrics.items()]
     return {
         'meta': meta,
-        'facts': _read(d / 'facts.json', []),
-        'rows': _read(d / 'rows.json', []),
-        'ratios': _read(d / 'ratios.json', []),
-        'checks': _read(d / 'checks.json', []),
+        'facts': facts,
+        'rows': _read(d / 'rows.json', [], list),
+        'ratios': _read(d / 'ratios.json', [], list),
+        'checks': _read(d / 'checks.json', [], list),
         'structured': structured_doc,
         'structured_facts': structured_facts,
         'sina_facts': sina_facts,
@@ -238,7 +260,7 @@ def count_datasets(base: Path) -> int:
     records = set()
 
     def add(meta_path: Path, fallback_code: str):
-        meta = _read(meta_path, None)
+        meta = _read(meta_path, None, dict)
         if not meta:
             return
         code = meta.get('company', {}).get('code', fallback_code)
@@ -275,19 +297,20 @@ def list_datasets(base: Path) -> List[Dict[str, Any]]:
         rel = meta_path.relative_to(base)
         if any(part == 'raw' or part.startswith('_') for part in rel.parts):
             continue
-        meta = _read(meta_path, None)
+        meta = _read(meta_path, None, dict)
         if not meta:
             continue
         d = meta_path.parent
+        _read(d / 'facts.json', [], list)
         code = meta.get('company', {}).get('code', d.parent.name)
         report_date = meta.get('report_date') or normalize_report_date(meta.get('period', ''))
-        structured_doc = _read(d / 'structured.json', {})
-        structured_count = len(structured_doc.get('metrics', {})) if isinstance(structured_doc, dict) else 0
-        sina_doc = _read(d / 'sina.json', {})
-        sina_count = len(sina_doc.get('metrics', {})) if isinstance(sina_doc, dict) else 0
-        sina_cross = sina_doc.get('cross_check', {}) if isinstance(sina_doc, dict) else {}
-        sina_comparison = sina_doc.get('comparison', {}) if isinstance(sina_doc, dict) else {}
-        structured_metrics = structured_doc.get('metrics', {}) if isinstance(structured_doc, dict) else {}
+        structured_doc = _read(d / 'structured.json', {}, dict)
+        structured_count = len(structured_doc.get('metrics', {}))
+        sina_doc = _read(d / 'sina.json', {}, dict)
+        sina_count = len(sina_doc.get('metrics', {}))
+        sina_cross = sina_doc.get('cross_check', {})
+        sina_comparison = sina_doc.get('comparison', {})
+        structured_metrics = structured_doc.get('metrics', {})
         material = set()
         for metric, item in structured_metrics.items():
             if (item.get('cross_check') or {}).get('status') == 'restatement_material':

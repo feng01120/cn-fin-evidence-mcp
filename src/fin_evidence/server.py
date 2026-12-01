@@ -10,8 +10,9 @@ from typing import Any, Dict, List, Optional
 from mcp.server.fastmcp import FastMCP
 
 from .paths import resolve_data_dir
-from .store import (append_audit, find_fact, find_fact_by_metric,
-                    find_sina_fact, find_structured_fact, list_datasets, load_dataset)
+from .store import (DatasetInvalidError, append_audit, find_fact,
+                    find_fact_by_metric, find_sina_fact, find_structured_fact,
+                    list_datasets, load_dataset)
 from .subject import evaluate_fact
 from .structured import UNIT_FACTORS
 from . import __version__, review
@@ -59,6 +60,9 @@ def _load(code: str, period: str, announce_date: str = ''):
         return load_dataset(BASE, code, period, announce_date), None
     except FileNotFoundError as e:
         return None, _err('DATASET_NOT_FOUND', str(e))
+    except DatasetInvalidError as e:
+        return None, _err('DATASET_INVALID', str(e),
+                          dataset='%s/%s' % (code, period), file=e.file)
 
 
 def _audit(tool: str, args: Dict[str, Any], status: str):
@@ -153,7 +157,10 @@ def list_companies(**kwargs) -> Dict[str, Any]:
         return _err('INVALID_ARGUMENT', 'list_companies 不接受参数', arguments=sorted(kwargs))
     if not Path(BASE).is_dir():
         return _err('DATA_DIR_NOT_FOUND', '数据目录不存在或不是目录', data_dir=str(BASE))
-    rows = list_datasets(BASE)
+    try:
+        rows = list_datasets(BASE)
+    except DatasetInvalidError as e:
+        return _err('DATASET_INVALID', str(e), file=e.file)
     _audit('list_companies', {}, 'ok')
     return {'data': rows, 'evidence': [],
             'meta': {'count': len(rows),
@@ -269,7 +276,7 @@ def get_evidence(evidence_id: str = '', stock_code: str = '', period: str = '',
         code, per = parts[0], parts[1]
         ds, err = _load(code, per)
         if err:
-            if err['error']['code'] == 'DATA_DIR_NOT_FOUND':
+            if err['error']['code'] in ('DATA_DIR_NOT_FOUND', 'DATASET_INVALID'):
                 return err
             return _err('EVIDENCE_NOT_FOUND', '证据编号不存在或数据集缺失', evidence_id=evidence_id)
         fact = find_fact(ds, evidence_id)
