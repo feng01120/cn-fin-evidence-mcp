@@ -28,6 +28,14 @@
 - `SHA256SUMS`
 - `SHA256SUMS.github`
 
+## 校验 Release 资产
+
+```bash
+python3 scripts/check_release_assets.py
+```
+
+脚本读取 `dist/SHA256SUMS`，按清单中的相对路径逐个核对 SHA-256；缺失、哈希不符或出现当前版本未列入清单的资产时退出 1，并打印相对文件名。默认忽略更早版本的历史构建文件；把 Release 下载到干净目录后可用 `--strict-extra` 要求目录内容与清单严格一致。检查只读，不会修改现有资产。
+
 ## 复现检查
 
 ```bash
