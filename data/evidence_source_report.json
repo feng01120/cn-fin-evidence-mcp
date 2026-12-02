@@ -1,0 +1,8 @@
+{
+  "status": "pass",
+  "datasets": 60,
+  "facts_checked": 2016,
+  "rows_checked": 8352,
+  "failure_count": 0,
+  "failures": []
+}

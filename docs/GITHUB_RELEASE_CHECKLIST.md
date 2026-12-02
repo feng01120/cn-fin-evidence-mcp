@@ -42,6 +42,7 @@ python3 scripts/check_release_assets.py
 PYTHONPATH=src python -m unittest discover -s tests -v
 PYTHONPATH=src python scripts/audit_data.py
 PYTHONPATH=src python scripts/accept_20.py
+python scripts/check_evidence_sources.py
 PYTHONPATH=src python scripts/smoke_mcp.py
 python scripts/release_audit.py
 ```

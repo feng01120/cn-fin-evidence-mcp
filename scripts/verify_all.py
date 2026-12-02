@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""完整验收入口：编译 → 单元测试 → 数据审计 → 20 条证据验收 → 核心证据基准 → 审计日志哈希链 → 报告一致性 → 工具 schema 快照 → MCP stdio 冒烟 → 文档检查 → 错误码目录。
+"""完整验收入口：编译 → 单元测试 → 数据审计 → 20 条证据验收 → 证据原文全量复核 → 核心证据基准 → 审计日志哈希链 → 报告一致性 → 工具 schema 快照 → MCP stdio 冒烟 → 文档检查 → 错误码目录。
 
 任一步失败立即停止，返回该步退出码；全部通过时打印每一步 PASS 与总耗时。
 """
@@ -26,6 +26,7 @@ STEPS = [
     ('audit', '数据审计', [sys.executable, 'scripts/audit_data.py', '--baseline',
                            'data/audit_warning_baseline.json']),
     ('acceptance', '20 条证据验收', [sys.executable, 'scripts/accept_20.py']),
+    ('evidence_sources', '证据原文全量复核', [sys.executable, 'scripts/check_evidence_sources.py']),
     ('benchmark', '核心证据基准', [sys.executable, 'scripts/run_evidence_benchmark.py']),
     ('audit_chain', '审计日志哈希链', [sys.executable, 'scripts/verify_audit_log.py',
                                       '--allow-legacy']),
