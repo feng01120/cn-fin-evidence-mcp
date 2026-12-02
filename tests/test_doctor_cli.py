@@ -66,6 +66,55 @@ class TestDoctorCli(unittest.TestCase):
         self.assertEqual(report['quality']['status'], 'fail')
         self.assertEqual(report['error']['code'], 'DATA_DIR_NOT_FOUND')
 
+    def assert_dataset_invalid(self, report):
+        self.assertEqual(set(report), {'data', 'evidence', 'meta', 'quality', 'error'})
+        self.assertIsNone(report['data'])
+        self.assertEqual(report['evidence'], [])
+        self.assertEqual(report['meta'], {})
+        self.assertEqual(report['quality']['status'], 'fail')
+        self.assertEqual(report['error']['code'], 'DATASET_INVALID')
+        self.assertEqual(report['error']['file'], 'meta.json')
+        self.assertIn('message', report['error'])
+
+    def test_doctor_corrupt_meta_returns_dataset_invalid(self):
+        with tempfile.TemporaryDirectory() as td:
+            dataset = Path(td) / '600519' / '2025-12-31' / '2026-04-17'
+            dataset.mkdir(parents=True)
+            (dataset / 'meta.json').write_text('{"company": ', encoding='utf-8')
+            code, report = self.run_cli('--data', td, 'doctor')
+        self.assertEqual(code, 1)
+        self.assert_dataset_invalid(report)
+
+    def test_doctor_non_object_meta_returns_dataset_invalid(self):
+        with tempfile.TemporaryDirectory() as td:
+            dataset = Path(td) / '600519' / '2025-12-31' / '2026-04-17'
+            dataset.mkdir(parents=True)
+            (dataset / 'meta.json').write_text('[]', encoding='utf-8')
+            code, report = self.run_cli('--data', td, 'doctor')
+        self.assertEqual(code, 1)
+        self.assert_dataset_invalid(report)
+
+    def test_doctor_valid_custom_dataset_reports_counts(self):
+        with tempfile.TemporaryDirectory() as td:
+            dataset = Path(td) / '600519' / '2025-12-31' / '2026-04-17'
+            dataset.mkdir(parents=True)
+            (dataset / 'meta.json').write_text(json.dumps({
+                'company': {'code': '600519'},
+                'period': '2025',
+                'report_date': '2025-12-31',
+                'announce_date': '2026-04-17',
+            }), encoding='utf-8')
+            raw = Path(td) / 'raw'
+            raw.mkdir()
+            (raw / 'annual.pdf').write_bytes(b'%PDF-1.4')
+            code, report = self.run_cli('--data', td, 'doctor')
+        self.assertEqual(code, 0)
+        self.assertNotIn('error', report)
+        self.assertEqual(report['data']['data_source'], 'custom')
+        self.assertEqual(report['data']['datasets'], 1)
+        self.assertEqual(report['data']['pdfs'], 1)
+        self.assertEqual(report['quality']['status'], 'pass')
+
     def test_doctor_report_has_envelope(self):
         report = build_report(DATA)
         self.assertEqual(set(report), {'data', 'evidence', 'meta', 'quality'})

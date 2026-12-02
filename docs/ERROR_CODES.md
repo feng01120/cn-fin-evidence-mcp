@@ -31,7 +31,7 @@
 | `INVALID_ANNOUNCE_DATE` | `announce_date` 非空但不是 `YYYY-MM-DD`；空字符串表示不筛选公告日 | `fail` | `announce_date` |
 | `DATA_DIR_NOT_FOUND` | 数据目录不存在或不是目录；`list_companies` 与 CLI/doctor 的数据目录入口复用此码 | `fail` | `data_dir` |
 | `DATASET_NOT_FOUND` | 数据目录存在，但 `(stock_code, period, announce_date)` 对应的数据集文件缺失 | `fail` | —（`message` 为文件缺失详情） |
-| `DATASET_INVALID` | 数据集文件存在，但 `meta.json` / `facts.json` 等核心 JSON 无法解析或根节点类型不符（如 `meta.json` 不是对象、`facts.json` 不是数组）；工具返回结构化错误而不是崩溃 | `fail` | `dataset`（按公司/期间定位的工具给出 `stock_code/period`）、`file`（具体损坏文件名） |
+| `DATASET_INVALID` | 数据集文件存在，但 `meta.json` / `facts.json` 等核心 JSON 无法解析或根节点类型不符（如 `meta.json` 不是对象、`facts.json` 不是数组）；工具或 `fin-evidence doctor` 返回结构化错误而不是崩溃 | `fail` | `dataset`（按公司/期间定位的工具给出 `stock_code/period`）、`file`（具体损坏文件名） |
 | `INVALID_ARGUMENT` | 零参数工具 `list_companies` 收到额外实参 | `fail` | `arguments` |
 | `INVALID_STATEMENT` | `statement` 不是 `合并资产负债表`、`合并利润表` 或 `合并现金流量表` | `fail` | — |
 | `CURSOR_INVALID` | `cursor` 非规范非负整数字符串、数值超长无法解析，或偏移不小于当前结果行数；越界时 `total` 给出当前行数 | `fail` | `cursor`；越界时另有 `total` |

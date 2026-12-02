@@ -8,7 +8,7 @@ from typing import Any, Dict
 
 from . import __version__
 from .paths import data_dir_error, repo_root
-from .store import count_datasets
+from .store import DatasetInvalidError, count_datasets
 
 _DEPENDENCIES = ('mcp', 'pymupdf', 'pydantic', 'requests')
 _PACKAGE_DEMO = (Path(__file__).resolve().parent / 'demo_data').resolve()
@@ -40,12 +40,29 @@ def _dependency_versions() -> Dict[str, str]:
     return versions
 
 
+def _dataset_invalid_error(exc: DatasetInvalidError) -> Dict[str, Any]:
+    return {
+        'data': None,
+        'evidence': [],
+        'meta': {},
+        'quality': {'status': 'fail'},
+        'error': {
+            'code': 'DATASET_INVALID',
+            'message': str(exc),
+            'file': exc.file,
+        },
+    }
+
+
 def build_report(data_dir) -> Dict[str, Any]:
     """返回 doctor 的四区块信封；数据目录不存在时返回 DATA_DIR_NOT_FOUND。"""
     path = Path(data_dir)
     if not path.is_dir():
         return data_dir_error(path)
-    dataset_count = count_datasets(path)
+    try:
+        dataset_count = count_datasets(path)
+    except DatasetInvalidError as exc:
+        return _dataset_invalid_error(exc)
     raw_dir = path / 'raw'
     pdfs = sum(1 for item in raw_dir.glob('*.pdf') if item.is_file()) if raw_dir.is_dir() else 0
     return {
