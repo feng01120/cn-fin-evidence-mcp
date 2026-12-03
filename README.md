@@ -6,7 +6,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-183%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-186%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -63,7 +63,7 @@ fin-evidence --data data demo
 | 指标覆盖 | 34 个指标定义（31 个必需）、9 个比率 |
 | 当前验收 | 随机 20 条证据 20/20 命中；行级审计 0 error / 75 warning；`acceptance=true` |
 | 核心证据基准 | 12 个固定案例覆盖 7 个工具、4 类拒答、1 条已复核重述与 1 条 structured 无页码 |
-| 单元/契约测试 | 183 / 183 通过 |
+| 单元/契约测试 | 186 / 186 通过 |
 
 ## 当前验收结果（可复跑）
 
@@ -73,7 +73,7 @@ fin-evidence --data data demo
 python3 scripts/verify_all.py
 ```
 
-依次运行门禁命令清单一致性、编译检查、183 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、证据原文全量复核、核心证据黄金基准集、审计日志哈希链、审计/验收报告一致性、工具 schema 快照、MCP stdio 冒烟、文档检查与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
+依次运行门禁命令清单一致性、编译检查、186 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、证据原文全量复核、核心证据黄金基准集、审计日志哈希链、审计/验收报告一致性、工具 schema 快照、MCP stdio 冒烟、文档检查与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
 
 门禁清单一致性检查（AUTO-DEV 运行时比较 `project.json` 的 `required` 与 `verify_all.py` 的 `STEPS` 名称、顺序和数量；独立仓库没有 `project.json` 时安全跳过，不执行任何测试或审计命令）：
 
@@ -185,7 +185,7 @@ PYTHONPATH=src python scripts/accept_20.py
 fin-evidence --data data doctor
 ```
 
-退出码 0 表示数据目录、数据集、PDF 与关键依赖都可见；输出包含 Python 版本、包版本、数据集数、PDF 数，以及 `mcp` / `pymupdf` / `pydantic` / `requests` 版本。`data.data_source` 区分 `repo`（仓库 `data/`）、`package_demo`（包内 2 家公司 / 6 个数据集 demo）与 `custom`（`--data` 或 `FIN_EVIDENCE_DATA` 指定的其他目录）。数据目录不存在时退出码 2，并返回 `error.code=DATA_DIR_NOT_FOUND`。任一数据集的 `meta.json` 损坏或根节点不是对象时退出码 1，返回 `error.code=DATASET_INVALID` 与 `error.file=meta.json`，不会抛出未捕获异常。如果命令不在 PATH，先确认执行 `pip install -e .` 的虚拟环境已激活。
+退出码 0 表示数据目录、数据集、PDF 与关键依赖都可见；输出包含 Python 版本、包版本、数据集数、PDF 数，`mcp` / `pymupdf` / `pydantic` / `requests` 版本，以及 `datasets_with_pdf` / `datasets_missing_pdf` / `pdf_meta_mismatch` 三项覆盖计数。`datasets_with_pdf` 表示 `meta.source_file` 能在 `raw/` 找到的数据集数；`datasets_missing_pdf` 表示缺失或未声明 PDF 的数据集数；`pdf_meta_mismatch` 表示同一 PDF 被多个数据集引用，或 `raw/` 中存在元数据未声明的 PDF。`repo` / `custom` 出现缺 PDF 或 PDF 元数据不一致时 `quality=warning`，但退出码仍为 0；`package_demo` 按设计不含 PDF 原文，缺失计数照常展示但质量仍为 pass。`data.data_source` 区分 `repo`（仓库 `data/`）、`package_demo`（包内 2 家公司 / 6 个数据集 demo）与 `custom`（`--data` 或 `FIN_EVIDENCE_DATA` 指定的其他目录）。数据目录不存在时退出码 2，并返回 `error.code=DATA_DIR_NOT_FOUND`。任一数据集的 `meta.json` 损坏或根节点不是对象时退出码 1，返回 `error.code=DATASET_INVALID` 与 `error.file=meta.json`，不会抛出未捕获异常。如果命令不在 PATH，先确认执行 `pip install -e .` 的虚拟环境已激活。
 
 数据目录解析：`--data` 与 `FIN_EVIDENCE_DATA` 为空时回退到仓库 `data/` 或包内 `demo_data`；相对路径按仓库根解析，绝对路径保持不变；显式传入不存在的目录时返回 `DATA_DIR_NOT_FOUND`，不会加载任何数据集。
 
@@ -282,7 +282,7 @@ Docker 镜像定义在 [`Dockerfile`](Dockerfile)，构建与运行命令见 [`d
 | 工具层 | 七个只读工具，按报表/维度拆分，双 Schema 结构化 | 批量导出 |
 | 校验层 | 4 项勾稽 + 0 值三分类 + 同比异常 + 科目三重拦截 + 披露日追溯分级 | 行业口径校验、跨章节比对 |
 | 合规层 | 本地审计日志 + SHA-256 哈希链；数据源与授权状态在文档标注 | 外部签名/锚点、权限模型、持牌源适配 |
-| 工程层 | 分页、截断、可组合、183 项契约测试；20 家 × 3 年批量重建；核心证据基准集；CI / Docker / demo | 托管演示 |
+| 工程层 | 分页、截断、可组合、186 项契约测试；20 家 × 3 年批量重建；核心证据基准集；CI / Docker / demo | 托管演示 |
 
 ## 数据与合规
 

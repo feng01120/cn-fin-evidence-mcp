@@ -25,6 +25,17 @@ class TestDoctorCli(unittest.TestCase):
             code = main()
         return code, json.loads(out.getvalue())
 
+    def make_dataset(self, root, code, source_file):
+        dataset = Path(root) / code / '2025-12-31' / '2026-04-17'
+        dataset.mkdir(parents=True)
+        (dataset / 'meta.json').write_text(json.dumps({
+            'company': {'code': code},
+            'period': '2025',
+            'report_date': '2025-12-31',
+            'announce_date': '2026-04-17',
+            'source_file': source_file,
+        }), encoding='utf-8')
+
     def test_doctor_success_reports_environment(self):
         code, report = self.run_cli('--data', str(DATA), 'doctor')
         self.assertEqual(code, 0)
@@ -37,6 +48,9 @@ class TestDoctorCli(unittest.TestCase):
         self.assertEqual(data['data_source'], 'repo')
         self.assertEqual(data['datasets'], 60)
         self.assertEqual(data['pdfs'], 60)
+        self.assertEqual(data['datasets_with_pdf'], 60)
+        self.assertEqual(data['datasets_missing_pdf'], 0)
+        self.assertEqual(data['pdf_meta_mismatch'], 0)
         for name in ('mcp', 'pymupdf', 'pydantic', 'requests'):
             self.assertIn(name, data['dependencies'])
             self.assertNotEqual(data['dependencies'][name], 'not-installed')
@@ -47,6 +61,9 @@ class TestDoctorCli(unittest.TestCase):
         self.assertEqual(report['data']['data_source'], 'package_demo')
         self.assertEqual(report['data']['datasets'], 6)
         self.assertEqual(report['data']['pdfs'], 0)
+        self.assertEqual(report['data']['datasets_with_pdf'], 0)
+        self.assertEqual(report['data']['datasets_missing_pdf'], 6)
+        self.assertEqual(report['data']['pdf_meta_mismatch'], 0)
         self.assertEqual(report['quality']['status'], 'pass')
 
     def test_doctor_custom_dir_reports_custom_source(self):
@@ -103,6 +120,7 @@ class TestDoctorCli(unittest.TestCase):
                 'period': '2025',
                 'report_date': '2025-12-31',
                 'announce_date': '2026-04-17',
+                'source_file': 'annual.pdf',
             }), encoding='utf-8')
             raw = Path(td) / 'raw'
             raw.mkdir()
@@ -113,7 +131,56 @@ class TestDoctorCli(unittest.TestCase):
         self.assertEqual(report['data']['data_source'], 'custom')
         self.assertEqual(report['data']['datasets'], 1)
         self.assertEqual(report['data']['pdfs'], 1)
+        self.assertEqual(report['data']['datasets_with_pdf'], 1)
+        self.assertEqual(report['data']['datasets_missing_pdf'], 0)
+        self.assertEqual(report['data']['pdf_meta_mismatch'], 0)
         self.assertEqual(report['quality']['status'], 'pass')
+
+    def test_doctor_repo_pdf_coverage_is_complete(self):
+        report = build_report(DATA)
+        data = report['data']
+        self.assertEqual(data['datasets'], 60)
+        self.assertEqual(data['pdfs'], 60)
+        self.assertEqual(data['datasets_with_pdf'], 60)
+        self.assertEqual(data['datasets_missing_pdf'], 0)
+        self.assertEqual(data['pdf_meta_mismatch'], 0)
+        self.assertEqual(report['quality']['status'], 'pass')
+
+    def test_doctor_missing_pdf_is_warning_not_fail(self):
+        with tempfile.TemporaryDirectory() as td:
+            raw = Path(td) / 'raw'
+            raw.mkdir()
+            self.make_dataset(td, '600519', '600519_2025.pdf')
+            self.make_dataset(td, '000001', '000001_2025.pdf')
+            (raw / '600519_2025.pdf').write_bytes(b'%PDF-1.4')
+            (raw / '000001_2025.pdf').write_bytes(b'%PDF-1.4')
+            (raw / '000001_2025.pdf').unlink()
+            code, report = self.run_cli('--data', str(td), 'doctor')
+        self.assertEqual(code, 0)
+        self.assertNotIn('error', report)
+        self.assertEqual(report['data']['datasets'], 2)
+        self.assertEqual(report['data']['pdfs'], 1)
+        self.assertEqual(report['data']['datasets_with_pdf'], 1)
+        self.assertEqual(report['data']['datasets_missing_pdf'], 1)
+        self.assertEqual(report['data']['pdf_meta_mismatch'], 0)
+        self.assertEqual(report['quality']['status'], 'warning')
+
+    def test_doctor_pdf_meta_mismatch_is_warning_not_fail(self):
+        with tempfile.TemporaryDirectory() as td:
+            raw = Path(td) / 'raw'
+            raw.mkdir()
+            self.make_dataset(td, '600519', '600519_2025.pdf')
+            (raw / '600519_2025.pdf').write_bytes(b'%PDF-1.4')
+            (raw / 'orphan.pdf').write_bytes(b'%PDF-1.4')
+            code, report = self.run_cli('--data', str(td), 'doctor')
+        self.assertEqual(code, 0)
+        self.assertNotIn('error', report)
+        self.assertEqual(report['data']['datasets'], 1)
+        self.assertEqual(report['data']['pdfs'], 2)
+        self.assertEqual(report['data']['datasets_with_pdf'], 1)
+        self.assertEqual(report['data']['datasets_missing_pdf'], 0)
+        self.assertEqual(report['data']['pdf_meta_mismatch'], 1)
+        self.assertEqual(report['quality']['status'], 'warning')
 
     def test_doctor_report_has_envelope(self):
         report = build_report(DATA)
