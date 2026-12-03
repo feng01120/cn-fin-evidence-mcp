@@ -14,6 +14,69 @@ SPEC.loader.exec_module(check_docs)
 
 
 class TestCheckDocs(unittest.TestCase):
+    def _write_tool_readme(self, path: Path, names, section: str = '工具') -> None:
+        if section == '工具':
+            header = '| 工具 | 作用 | 关键约束 |'
+            cells = '| `%s` | 说明 | 约束 |'
+        else:
+            header = '| Tool | What it does | Key constraints |'
+            cells = '| `%s` | Description | Constraint |'
+        lines = ['# README', '', '## %s' % section, '', header, '|---|---|---|']
+        lines.extend(cells % name for name in names)
+        path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+    def test_readme_tool_tables_match_schema_snapshot(self):
+        errors = check_docs.tool_table_errors()
+        self.assertEqual(errors, [])
+        expected = check_docs.load_tool_schema_names()
+        self.assertEqual(len(expected), 7)
+        for name, section in check_docs.TOOL_TABLE_SECTIONS:
+            self.assertEqual(check_docs.parse_tool_table(ROOT / name, section), expected)
+
+    def test_missing_tool_in_readme_table_is_reported(self):
+        expected = check_docs.load_tool_schema_names()
+        actual = [name for name in expected if name != 'list_companies']
+        with tempfile.TemporaryDirectory() as td:
+            doc = Path(td) / 'README.md'
+            self._write_tool_readme(doc, actual)
+            errors = check_docs.tool_table_errors([(doc, '工具')])
+        self.assertEqual(len(errors), 1)
+        self.assertIn('TOOL_TABLE_MISSING_TOOL', errors[0])
+        self.assertIn('list_companies', errors[0])
+
+    def test_extra_tool_in_readme_table_is_reported(self):
+        expected = check_docs.load_tool_schema_names()
+        actual = expected + ['not_a_tool']
+        with tempfile.TemporaryDirectory() as td:
+            doc = Path(td) / 'README.md'
+            self._write_tool_readme(doc, actual)
+            errors = check_docs.tool_table_errors([(doc, '工具')])
+        self.assertEqual(len(errors), 1)
+        self.assertIn('TOOL_TABLE_EXTRA_TOOL', errors[0])
+        self.assertIn('not_a_tool', errors[0])
+
+    def test_duplicate_tool_in_readme_table_is_reported(self):
+        expected = check_docs.load_tool_schema_names()
+        actual = expected + ['get_evidence']
+        with tempfile.TemporaryDirectory() as td:
+            doc = Path(td) / 'README.md'
+            self._write_tool_readme(doc, actual)
+            errors = check_docs.tool_table_errors([(doc, '工具')])
+        self.assertEqual(len(errors), 1)
+        self.assertIn('TOOL_TABLE_DUPLICATE', errors[0])
+        self.assertIn('get_evidence', errors[0])
+
+    def test_tool_order_in_readme_table_is_reported(self):
+        expected = check_docs.load_tool_schema_names()
+        actual = list(reversed(expected))
+        with tempfile.TemporaryDirectory() as td:
+            doc = Path(td) / 'README.md'
+            self._write_tool_readme(doc, actual)
+            errors = check_docs.tool_table_errors([(doc, '工具')])
+        self.assertEqual(len(errors), 1)
+        self.assertIn('TOOL_TABLE_ORDER', errors[0])
+        self.assertIn('第 1 个工具应为 `%s`' % expected[0], errors[0])
+
     def test_readme_json_blocks_parse(self):
         blocks = []
         for name in check_docs.README_NAMES:

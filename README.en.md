@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-175%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-180%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -35,12 +35,26 @@ The demo shows the original 2025 total-assets value of China Shenhua (601088), a
 - **Subject guard**: metric + statement + item alias must agree, or the tool returns `SUBJECT_MISMATCH`.
 - **Hard refusal**: unknown evidence, missing page, path traversal, bad tolerance and mismatched claims return structured errors instead of fabricated numbers.
 
+## Tools
+
+| Tool | What it does | Key constraints |
+|---|---|---|
+| `get_evidence` | Return the six-tuple for one number | verified includes a page; structured has no page and empty evidence |
+| `get_quality_report` | Reconciliation and quality report | pass / warning / fail counts, with structured and second-source status |
+| `get_ratio` | Read financial ratios | each ratio includes formula, inputs, `value_type=computed` and evidence objects |
+| `get_source_comparison` | Side-by-side verified / Eastmoney / Sina | returns values, differences and status; structured sources never replace page evidence |
+| `get_statement` | Read statement line items | `statement` is limited to the three consolidated statements; cursor pagination; at most 200 rows per page; invalid or out-of-range cursors return `CURSOR_INVALID` |
+| `list_companies` | List covered companies and periods | metadata only |
+| `verify_fact` | Verify a claimed value | default relative tolerance 1%; a matched restatement returns `restatement_match + warning` |
+
+The tool names and order above are checked against [`docs/tool_schema.json`](docs/tool_schema.json) by `python3 scripts/check_docs.py`.
+
 ## Scope (v0.2.4 pilot)
 
 - 20 non-financial A-share companies, 2023–2025, 60 datasets.
 - 2,016 verified facts, 8,352 statement rows, 34 metric definitions, 9 ratios.
 - Audit result: **0 errors / 75 known warnings**; acceptance `true`.
-- Tests: **175 / 175 passed**.
+- Tests: **180 / 180 passed**.
 - Ten material restatement differences reviewed one by one: **10/10 confirmed true restatements, 0 extraction errors**.
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored. `data/audit_warning_baseline.json` stores only their categories and SHA-256 fingerprints; any new warning makes the audit exit 1, while resolved warnings are reported without failing.
@@ -75,7 +89,7 @@ python3 scripts/run_evidence_benchmark.py
 
 Cases live in [`benchmark/evidence_cases.json`](benchmark/evidence_cases.json); the report is written to [`data/benchmark_report.json`](data/benchmark_report.json). A mismatch in error code, page number or quality status exits 1 with the case id and field path.
 
-Check README install-example consistency (JSON examples, relative links, script paths and command placeholders):
+Check README install-example and tool-table consistency (JSON examples, relative links, script paths, command placeholders, and the tool names and order in both READMEs against `docs/tool_schema.json`):
 
 ```bash
 python3 scripts/check_docs.py

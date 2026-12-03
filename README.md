@@ -6,7 +6,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-175%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-180%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -63,7 +63,7 @@ fin-evidence --data data demo
 | 指标覆盖 | 34 个指标定义（31 个必需）、9 个比率 |
 | 当前验收 | 随机 20 条证据 20/20 命中；行级审计 0 error / 75 warning；`acceptance=true` |
 | 核心证据基准 | 12 个固定案例覆盖 7 个工具、4 类拒答、1 条已复核重述与 1 条 structured 无页码 |
-| 单元/契约测试 | 175 / 175 通过 |
+| 单元/契约测试 | 180 / 180 通过 |
 
 ## 当前验收结果（可复跑）
 
@@ -73,7 +73,7 @@ fin-evidence --data data demo
 python3 scripts/verify_all.py
 ```
 
-依次运行门禁命令清单一致性、编译检查、175 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、证据原文全量复核、核心证据黄金基准集、审计日志哈希链、审计/验收报告一致性、工具 schema 快照、MCP stdio 冒烟、文档检查与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
+依次运行门禁命令清单一致性、编译检查、180 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、证据原文全量复核、核心证据黄金基准集、审计日志哈希链、审计/验收报告一致性、工具 schema 快照、MCP stdio 冒烟、文档检查与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
 
 门禁清单一致性检查（AUTO-DEV 运行时比较 `project.json` 的 `required` 与 `verify_all.py` 的 `STEPS` 名称、顺序和数量；独立仓库没有 `project.json` 时安全跳过，不执行任何测试或审计命令）：
 
@@ -103,7 +103,7 @@ python3 scripts/run_evidence_benchmark.py
 python3 scripts/check_reports.py
 ```
 
-文档安装示例一致性检查（JSON 示例、相对链接、脚本路径与命令占位符）：
+文档安装示例与工具表一致性检查（JSON 示例、相对链接、脚本路径、命令占位符，以及两份 README 工具表与 `docs/tool_schema.json` 的名称和顺序）：
 
 ```bash
 python3 scripts/check_docs.py
@@ -228,13 +228,15 @@ Docker 镜像定义在 [`Dockerfile`](Dockerfile)，构建与运行命令见 [`d
 
 | 工具 | 作用 | 关键约束 |
 |---|---|---|
-| `list_companies` | 列出已收录公司与报告期 | 只返回元信息 |
-| `get_statement` | 按报表读取科目行 | `statement` 限定三张合并报表；cursor 分页；单页最多 200 行；非法或越界 cursor 返回 `CURSOR_INVALID` |
-| `get_ratio` | 读取比率 | 每个比率带公式、输入值、`value_type=computed` 和证据对象 |
 | `get_evidence` | 按证据编号取六元组 | verified 带页码；structured 明确无页码且 evidence 为空 |
-| `verify_fact` | 核对一个声称值 | 相对误差默认 1%；重述值匹配返回 `restatement_match + warning` |
 | `get_quality_report` | 勾稽与质量报告 | pass / warning / fail 计数，附 structured 与第二源状态 |
+| `get_ratio` | 读取比率 | 每个比率带公式、输入值、`value_type=computed` 和证据对象 |
 | `get_source_comparison` | verified / 东方财富 / 新浪三源并排 | 返回三源数值、差异与状态；结构化源不替代页码证据 |
+| `get_statement` | 按报表读取科目行 | `statement` 限定三张合并报表；cursor 分页；单页最多 200 行；非法或越界 cursor 返回 `CURSOR_INVALID` |
+| `list_companies` | 列出已收录公司与报告期 | 只返回元信息 |
+| `verify_fact` | 核对一个声称值 | 相对误差默认 1%；重述值匹配返回 `restatement_match + warning` |
+
+该表的工具名与顺序与 [`docs/tool_schema.json`](docs/tool_schema.json) 同步，由 `python3 scripts/check_docs.py` 校验。
 
 返回统一为 `data`、`evidence`、`meta`、`quality` 四个区块；错误返回 `error.code`，不抛异常。全部 20 个结构化错误码、触发条件与返回形状见 [`docs/ERROR_CODES.md`](docs/ERROR_CODES.md)。
 
@@ -280,7 +282,7 @@ Docker 镜像定义在 [`Dockerfile`](Dockerfile)，构建与运行命令见 [`d
 | 工具层 | 七个只读工具，按报表/维度拆分，双 Schema 结构化 | 批量导出 |
 | 校验层 | 4 项勾稽 + 0 值三分类 + 同比异常 + 科目三重拦截 + 披露日追溯分级 | 行业口径校验、跨章节比对 |
 | 合规层 | 本地审计日志 + SHA-256 哈希链；数据源与授权状态在文档标注 | 外部签名/锚点、权限模型、持牌源适配 |
-| 工程层 | 分页、截断、可组合、175 项契约测试；20 家 × 3 年批量重建；核心证据基准集；CI / Docker / demo | 托管演示 |
+| 工程层 | 分页、截断、可组合、180 项契约测试；20 家 × 3 年批量重建；核心证据基准集；CI / Docker / demo | 托管演示 |
 
 ## 数据与合规
 

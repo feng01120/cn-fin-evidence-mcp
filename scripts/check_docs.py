@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
-"""文档一致性检查：README 中的 JSON、相对链接与可执行命令。
+"""文档一致性检查：README 中的 JSON、相对链接、可执行命令与工具表。
 
 默认只做静态检查，适合放进 CI 的快速 job 或 AUTO-DEV gate：
 1. README.md / README.en.md 的所有 ```json 代码块能被 json.loads 解析；
 2. 仓库内 Markdown 的相对链接和图片路径都能落到真实文件；
-3. bash 代码块中的脚本路径存在，没有明显的占位符或未知命令。
+3. bash 代码块中的脚本路径存在，没有明显的占位符或未知命令；
+4. README.md / README.en.md 的工具表与 docs/tool_schema.json 的 7 个工具
+   名称、顺序、数量一致，无缺失、多出或重复。
 
 加 --execute 后，把仓库复制到临时目录，用独立的 `.venv` 按 README 的
 安装命令重新安装依赖，并逐块执行 README 中的 bash 命令。这样不会污染
@@ -36,6 +38,10 @@ KNOWN_COMMANDS = {
     'python', 'python3', 'pip', 'pip3', 'fin-evidence', 'docker',
     'bash', 'sh', 'cd', 'set', 'export',
 }
+TOOL_SCHEMA = ROOT / 'docs' / 'tool_schema.json'
+TOOL_TABLE_SECTIONS = (('README.md', '工具'), ('README.en.md', 'Tools'))
+EXPECTED_TOOL_COUNT = 7
+TOOL_NAME_RE = re.compile(r'`([a-z][a-z0-9_]*)`')
 INIT_REQUEST = json.dumps({
     'jsonrpc': '2.0',
     'id': 1,
@@ -138,6 +144,133 @@ def markdown_files() -> List[Path]:
             if name.endswith('.md'):
                 files.append(Path(dirpath) / name)
     return sorted(files)
+
+
+def load_tool_schema_names(path: Optional[Path] = None) -> List[str]:
+    """读取 schema 快照中的工具名，保持快照顺序。"""
+    path = Path(path or TOOL_SCHEMA)
+    try:
+        document = json.loads(read_text(path))
+    except FileNotFoundError:
+        raise ValueError('TOOL_SCHEMA_MISSING: %s' % path)
+    except json.JSONDecodeError as exc:
+        raise ValueError('TOOL_SCHEMA_INVALID: %s' % exc)
+    if not isinstance(document, dict):
+        raise ValueError('TOOL_SCHEMA_ROOT: 顶层必须是对象')
+    tools = document.get('tools')
+    if not isinstance(tools, list):
+        raise ValueError('TOOL_SCHEMA_TOOLS: tools 必须是数组')
+    if len(tools) != EXPECTED_TOOL_COUNT:
+        raise ValueError('TOOL_SCHEMA_COUNT: 期望 %d 个工具，实际 %d'
+                         % (EXPECTED_TOOL_COUNT, len(tools)))
+    names: List[str] = []
+    for index, item in enumerate(tools, 1):
+        if not isinstance(item, dict):
+            raise ValueError('TOOL_SCHEMA_TOOL: 第 %d 项不是对象' % index)
+        name = item.get('name')
+        if not isinstance(name, str) or not name:
+            raise ValueError('TOOL_SCHEMA_TOOL_NAME: 第 %d 项 name 为空' % index)
+        names.append(name)
+    if len(names) != len(set(names)):
+        raise ValueError('TOOL_SCHEMA_DUPLICATE: 工具名重复')
+    return names
+
+
+def parse_tool_table(path: Path, section: str) -> List[str]:
+    """解析 README 指定章节下的第一张 Markdown 工具表，返回工具名。"""
+    path = Path(path)
+    lines = read_text(path).splitlines()
+    section_index = None
+    target = ('## ' + section).lower()
+    for index, line in enumerate(lines):
+        if line.strip().lower() == target:
+            section_index = index
+            break
+    if section_index is None:
+        raise ValueError('TOOL_TABLE_SECTION_MISSING: %s 缺少 ## %s' % (path.name, section))
+    header: Optional[List[str]] = None
+    separator = False
+    names: List[str] = []
+    for line_number, line in enumerate(lines[section_index + 1:], section_index + 2):
+        stripped = line.strip()
+        if stripped.startswith('## '):
+            break
+        if not stripped.startswith('|'):
+            if header is not None and separator and names:
+                break
+            continue
+        cells = [cell.strip() for cell in stripped.strip('|').split('|')]
+        if header is None:
+            header = cells
+            continue
+        if not separator:
+            if cells and all(re.fullmatch(r':?-{3,}:?', cell) for cell in cells):
+                separator = True
+                continue
+            raise ValueError('TOOL_TABLE_SEPARATOR: %s:%d 表头后缺少分隔行'
+                             % (path.name, line_number))
+        if len(cells) != len(header):
+            raise ValueError('TOOL_TABLE_ROW: %s:%d 列数与表头不一致'
+                             % (path.name, line_number))
+        match = TOOL_NAME_RE.fullmatch(cells[0])
+        if not match:
+            raise ValueError('TOOL_TABLE_ROW_NAME: %s:%d 首列不是 `工具名`: %s'
+                             % (path.name, line_number, cells[0]))
+        names.append(match.group(1))
+    if header is None:
+        raise ValueError('TOOL_TABLE_MISSING: %s 缺少 ## %s 下的工具表' % (path.name, section))
+    if len(header) != 3 or header[0].lower() not in ('工具', 'tool'):
+        raise ValueError('TOOL_TABLE_HEADER: %s 工具表必须为三列且首列为 工具/Tool' % path.name)
+    if not separator:
+        raise ValueError('TOOL_TABLE_SEPARATOR: %s 工具表缺少分隔行' % path.name)
+    if not names:
+        raise ValueError('TOOL_TABLE_EMPTY: %s 工具表没有数据行' % path.name)
+    return names
+
+
+def compare_tool_names(expected: Sequence[str], actual: Sequence[str], label: str) -> List[str]:
+    """比较 schema 与 README 工具名，返回缺失、多出、重复和顺序差异。"""
+    errors: List[str] = []
+    actual_list = list(actual)
+    duplicates = sorted({name for name in actual_list if actual_list.count(name) > 1})
+    if duplicates:
+        errors.append('TOOL_TABLE_DUPLICATE: %s 工具名重复: %s'
+                      % (label, ', '.join(duplicates)))
+    missing = [name for name in expected if name not in actual_list]
+    if missing:
+        errors.append('TOOL_TABLE_MISSING_TOOL: %s 缺少工具: %s'
+                      % (label, ', '.join(missing)))
+    extra = [name for name in actual_list if name not in expected]
+    if extra:
+        errors.append('TOOL_TABLE_EXTRA_TOOL: %s 多出工具: %s'
+                      % (label, ', '.join(extra)))
+    if not duplicates and not missing and not extra and actual_list != list(expected):
+        for index, (want, got) in enumerate(zip(expected, actual_list), 1):
+            if want != got:
+                errors.append('TOOL_TABLE_ORDER: %s 第 %d 个工具应为 `%s`，实际 `%s`'
+                              % (label, index, want, got))
+                break
+    return errors
+
+
+def tool_table_errors(readmes: Optional[Sequence[Tuple[Path, str]]] = None,
+                      schema_path: Optional[Path] = None) -> List[str]:
+    """检查所有 README 工具表与 schema 快照是否名称、顺序、数量一致。"""
+    try:
+        expected = load_tool_schema_names(schema_path)
+    except ValueError as exc:
+        return [str(exc)]
+    targets = readmes or [(ROOT / name, section) for name, section in TOOL_TABLE_SECTIONS]
+    errors: List[str] = []
+    for path, section in targets:
+        path = Path(path)
+        try:
+            actual = parse_tool_table(path, section)
+        except ValueError as exc:
+            errors.append(str(exc))
+            continue
+        errors.extend(compare_tool_names(expected, actual, path.name))
+    return errors
 
 
 def json_block_errors(blocks: Sequence[Block]) -> List[str]:
@@ -365,6 +498,15 @@ def main() -> int:
             print('  ' + error)
         return 1
     print('PASS 相对链接: %d 个 Markdown 文件无失效路径' % len(markdown_files()))
+
+    tool_errors = tool_table_errors()
+    if tool_errors:
+        print('FAIL 工具表与 schema 快照')
+        for error in tool_errors:
+            print('  ' + error)
+        return 1
+    print('PASS 工具表与 schema 快照: %d 份 README 各 %d 个工具，名称与顺序一致'
+          % (len(TOOL_TABLE_SECTIONS), EXPECTED_TOOL_COUNT))
 
     commands, command_parse_errors = bash_commands(all_blocks)
     if command_parse_errors:
