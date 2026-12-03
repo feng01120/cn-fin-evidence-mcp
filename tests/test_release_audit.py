@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""发布审计的版本一致性与 sdist 守卫检查回归测试。"""
+"""发布审计的版本一致性、sdist 守卫与证据源报告检查回归测试。"""
 
 import importlib.util
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -60,6 +61,36 @@ class TestReleaseAudit(unittest.TestCase):
         self.assertEqual(result['status'], 'fail')
         self.assertEqual(result['demo_datasets'], 6)
         self.assertIn('MISSING_SDIST_GUARD', result['problems'][0])
+
+    def test_repo_evidence_source_report_passes(self):
+        result = release_audit.check_evidence_source_report()
+        self.assertEqual(result['status'], 'pass')
+        self.assertEqual(result['problems'], [])
+        self.assertEqual(result['actual_counts']['datasets'], 60)
+        self.assertEqual(result['actual_counts']['facts_checked'], 2016)
+        self.assertEqual(result['actual_counts']['rows_checked'], 8352)
+        self.assertEqual(result['report_counts'], result['actual_counts'])
+
+    def test_missing_evidence_source_report_is_reported(self):
+        with tempfile.TemporaryDirectory() as td:
+            missing = Path(td) / 'evidence_source_report.json'
+            result = release_audit.check_evidence_source_report(missing)
+        self.assertEqual(result['status'], 'fail')
+        self.assertIn('MISSING_EVIDENCE_SOURCE_REPORT', result['problems'][0])
+
+    def test_evidence_source_count_drift_is_reported(self):
+        report_path = release_audit.EVIDENCE_SOURCE_REPORT
+        report = json.loads(report_path.read_text(encoding='utf-8'))
+        report['rows_checked'] -= 1
+        with tempfile.TemporaryDirectory() as td:
+            drifted = Path(td) / 'evidence_source_report.json'
+            drifted.write_text(json.dumps(report, ensure_ascii=False), encoding='utf-8')
+            result = release_audit.check_evidence_source_report(drifted)
+        self.assertEqual(result['status'], 'fail')
+        self.assertTrue(any('ROWS_CHECKED_MISMATCH' in item
+                            for item in result['problems']))
+        self.assertEqual(result['report_counts']['rows_checked'],
+                         report['rows_checked'])
 
 
 if __name__ == '__main__':

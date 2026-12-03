@@ -6,7 +6,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-180%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-183%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -63,7 +63,7 @@ fin-evidence --data data demo
 | 指标覆盖 | 34 个指标定义（31 个必需）、9 个比率 |
 | 当前验收 | 随机 20 条证据 20/20 命中；行级审计 0 error / 75 warning；`acceptance=true` |
 | 核心证据基准 | 12 个固定案例覆盖 7 个工具、4 类拒答、1 条已复核重述与 1 条 structured 无页码 |
-| 单元/契约测试 | 180 / 180 通过 |
+| 单元/契约测试 | 183 / 183 通过 |
 
 ## 当前验收结果（可复跑）
 
@@ -73,7 +73,7 @@ fin-evidence --data data demo
 python3 scripts/verify_all.py
 ```
 
-依次运行门禁命令清单一致性、编译检查、180 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、证据原文全量复核、核心证据黄金基准集、审计日志哈希链、审计/验收报告一致性、工具 schema 快照、MCP stdio 冒烟、文档检查与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
+依次运行门禁命令清单一致性、编译检查、183 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、证据原文全量复核、核心证据黄金基准集、审计日志哈希链、审计/验收报告一致性、工具 schema 快照、MCP stdio 冒烟、文档检查与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
 
 门禁清单一致性检查（AUTO-DEV 运行时比较 `project.json` 的 `required` 与 `verify_all.py` 的 `STEPS` 名称、顺序和数量；独立仓库没有 `project.json` 时安全跳过，不执行任何测试或审计命令）：
 
@@ -282,7 +282,7 @@ Docker 镜像定义在 [`Dockerfile`](Dockerfile)，构建与运行命令见 [`d
 | 工具层 | 七个只读工具，按报表/维度拆分，双 Schema 结构化 | 批量导出 |
 | 校验层 | 4 项勾稽 + 0 值三分类 + 同比异常 + 科目三重拦截 + 披露日追溯分级 | 行业口径校验、跨章节比对 |
 | 合规层 | 本地审计日志 + SHA-256 哈希链；数据源与授权状态在文档标注 | 外部签名/锚点、权限模型、持牌源适配 |
-| 工程层 | 分页、截断、可组合、180 项契约测试；20 家 × 3 年批量重建；核心证据基准集；CI / Docker / demo | 托管演示 |
+| 工程层 | 分页、截断、可组合、183 项契约测试；20 家 × 3 年批量重建；核心证据基准集；CI / Docker / demo | 托管演示 |
 
 ## 数据与合规
 

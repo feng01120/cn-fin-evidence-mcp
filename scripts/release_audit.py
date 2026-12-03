@@ -7,6 +7,7 @@ import importlib.util
 import json
 import re
 import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -15,6 +16,7 @@ DATA = ROOT / 'data'
 OUT = ROOT / 'dist' / 'release_audit.json'
 DEMO_DATA = Path('src/fin_evidence/demo_data')
 SDIST_GUARD = Path('scripts/verify_sdist_demo.py')
+EVIDENCE_SOURCE_REPORT = DATA / 'evidence_source_report.json'
 EXPECTED_DEMO_DATASETS = 6
 
 
@@ -95,6 +97,93 @@ def check_sdist_demo_data(root=ROOT):
     }
 
 
+def count_evidence_data(data_dir=DATA):
+    """按当前数据集统计证据复核报告应覆盖的 datasets/facts/rows。"""
+    data_dir = Path(data_dir)
+    src_dir = ROOT / 'src'
+    if str(src_dir) not in sys.path:
+        sys.path.insert(0, str(src_dir))
+    from fin_evidence.store import list_datasets
+
+    datasets = list_datasets(data_dir)
+    facts_checked = 0
+    rows_checked = 0
+    for dataset in datasets:
+        base = Path(dataset['path'])
+        facts = json.loads((base / 'facts.json').read_text(encoding='utf-8'))
+        rows = json.loads((base / 'rows.json').read_text(encoding='utf-8'))
+        if not isinstance(facts, list) or not isinstance(rows, list):
+            raise ValueError('facts.json/rows.json 根节点不是数组: %s' % base)
+        facts_checked += len(facts)
+        rows_checked += len(rows)
+    return {
+        'datasets': len(datasets),
+        'facts_checked': facts_checked,
+        'rows_checked': rows_checked,
+    }
+
+
+def check_evidence_source_report(report_path=EVIDENCE_SOURCE_REPORT, data_dir=DATA):
+    """核对证据源复核报告的通过状态与当前数据计数。
+
+    只读取报告和数据条数，不重新扫描 PDF；PDF 原文是否真的支撑数字仍由
+    check_evidence_sources.py 负责。
+    """
+    report_path = Path(report_path)
+    data_dir = Path(data_dir)
+    problems = []
+    actual = None
+    try:
+        actual = count_evidence_data(data_dir)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        problems.append('EVIDENCE_DATA_COUNT_FAILED: %s' % exc)
+
+    report = None
+    if not report_path.is_file():
+        problems.append('MISSING_EVIDENCE_SOURCE_REPORT: %s' % (
+            report_path.relative_to(ROOT) if report_path.is_relative_to(ROOT)
+            else report_path.name))
+    else:
+        try:
+            report = json.loads(report_path.read_text(encoding='utf-8'))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            problems.append('INVALID_EVIDENCE_SOURCE_REPORT: %s' % exc)
+        if report is not None and not isinstance(report, dict):
+            problems.append('INVALID_EVIDENCE_SOURCE_REPORT: 根节点不是对象')
+            report = None
+
+    report_counts = {}
+    if report is not None:
+        if report.get('status') != 'pass':
+            problems.append('EVIDENCE_SOURCE_STATUS: 期望 pass，实际 %r' % (
+                report.get('status')))
+        failure_count = report.get('failure_count')
+        if not isinstance(failure_count, int) or isinstance(failure_count, bool):
+            problems.append('EVIDENCE_SOURCE_FAILURE_COUNT: 期望整数 0，实际 %r' % (
+                failure_count))
+        elif failure_count != 0:
+            problems.append('EVIDENCE_SOURCE_FAILURE_COUNT: 期望 0，实际 %d' % (
+                failure_count))
+        if actual is not None:
+            for key in ('datasets', 'facts_checked', 'rows_checked'):
+                value = report.get(key)
+                report_counts[key] = value
+                if not isinstance(value, int) or isinstance(value, bool):
+                    problems.append('EVIDENCE_SOURCE_%s: 期望整数，实际 %r' % (
+                        key.upper(), value))
+                elif value != actual[key]:
+                    problems.append('EVIDENCE_SOURCE_%s_MISMATCH: 报告=%d 实际=%d' % (
+                        key.upper(), value, actual[key]))
+
+    return {
+        'status': 'pass' if not problems else 'fail',
+        'report': 'data/evidence_source_report.json',
+        'report_counts': report_counts,
+        'actual_counts': actual or {},
+        'problems': problems,
+    }
+
+
 def contains(path, pattern):
     if not path.exists():
         return False
@@ -122,6 +211,7 @@ def main():
     acceptance = json.loads((DATA / 'acceptance_report.json').read_text(encoding='utf-8'))
     versions = check_versions()
     sdist_demo = check_sdist_demo_data()
+    evidence_source_report = check_evidence_source_report()
     readme_links = []
     for name in ('README.md', 'README.en.md'):
         text = (ROOT / name).read_text(encoding='utf-8')
@@ -184,6 +274,7 @@ def main():
             'status': 'pass' if (ROOT / 'src/fin_evidence/demo_data/601088/2025-12-31/2026-03-31/facts.json').exists() else 'fail',
         },
         'sdist_demo_data': sdist_demo,
+        'evidence_source_report': evidence_source_report,
         'version_consistency': versions,
     }
     report = {
