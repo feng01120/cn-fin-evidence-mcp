@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 """发布前的静态仓库审计：只读检查，不执行数据审计/测试。
 
-输出 data/release_audit.json；用于人工发布报告和 CI 之外的发布清单。
+输出 dist/release_audit.json 与 dist/RELEASE_AUDIT.md，并同步两份
+SHA-256 清单中的快照哈希；用于人工发布报告和 CI 之外的发布清单。
 """
+import hashlib
 import importlib.util
 import json
 import re
@@ -14,6 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data'
 OUT = ROOT / 'dist' / 'release_audit.json'
+OUT_MARKDOWN = ROOT / 'dist' / 'RELEASE_AUDIT.md'
+MANIFESTS = (ROOT / 'dist' / 'SHA256SUMS', ROOT / 'dist' / 'SHA256SUMS.github')
 DEMO_DATA = Path('src/fin_evidence/demo_data')
 SDIST_GUARD = Path('scripts/verify_sdist_demo.py')
 EVIDENCE_SOURCE_REPORT = DATA / 'evidence_source_report.json'
@@ -193,6 +197,153 @@ def contains(path, pattern):
         return False
 
 
+def _flatten_summary(prefix, value, pairs):
+    """把检查结果压平成稳定的 key=value 摘要；列表只保留条数。"""
+    if isinstance(value, dict):
+        for key in sorted(value):
+            if key == 'status':
+                continue
+            child = '%s.%s' % (prefix, key) if prefix else key
+            _flatten_summary(child, value[key], pairs)
+        return
+    if isinstance(value, (list, tuple)):
+        pairs.append((prefix, str(len(value))))
+        return
+    if isinstance(value, bool):
+        pairs.append((prefix, 'true' if value else 'false'))
+        return
+    if isinstance(value, (int, float)):
+        pairs.append((prefix, str(value)))
+        return
+    if value is None:
+        pairs.append((prefix, 'null'))
+        return
+    text = str(value)
+    if (len(text) <= 80 and '\n' not in text
+            and not text.startswith(('http://', 'https://', '/'))
+            and not re.match(r'^[A-Za-z]:[\\/]', text)):
+        pairs.append((prefix, text))
+    else:
+        pairs.append((prefix + '_len', str(len(text))))
+
+
+def summarize_check(check):
+    """生成单个发布检查的 Markdown 摘要，避免输出绝对路径和长原文。"""
+    if not isinstance(check, dict):
+        return str(check).replace('|', '/')
+    pairs = []
+    _flatten_summary('', check, pairs)
+    total = len(pairs)
+    text = '; '.join('%s=%s' % pair for pair in pairs[:8])
+    if total > 8:
+        text += '; ...'
+    return text.replace('|', '/').replace('\n', ' ') or '-'
+
+
+def render_release_audit_markdown(report):
+    """从同一次审计的 report 对象生成稳定的 Markdown 快照。"""
+    checks = report.get('checks')
+    if not isinstance(checks, dict):
+        checks = {}
+    local = report.get('local_release_ready')
+    blocked = report.get('github_publish_blocked')
+
+    def flag(value):
+        if isinstance(value, bool):
+            return 'true' if value else 'false'
+        return 'unknown' if value is None else str(value)
+
+    release = report.get('release') or 'unknown'
+    lines = [
+        '# cn-fin-evidence-mcp %s 发布审计报告' % release,
+        '',
+        '> 由 `scripts/release_audit.py` 从同一次审计结果自动生成；请勿手工编辑。',
+        '',
+        '- release: `%s`' % release,
+        '- generated_at: `%s`' % (report.get('generated_at') or 'unknown'),
+        '- local_release_ready: `%s`' % flag(local),
+        '- github_publish_blocked: `%s`' % flag(blocked),
+        '- checks: %d' % len(checks),
+        '',
+        '## 检查明细',
+        '',
+        '| check | status | summary |',
+        '|---|---|---|',
+    ]
+    for name in sorted(checks):
+        value = checks[name]
+        status = value.get('status', 'unknown') if isinstance(value, dict) else 'unknown'
+        lines.append('| %s | %s | %s |' % (name, status, summarize_check(value)))
+    return '\n'.join(lines) + '\n'
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def sync_release_manifests(manifests, hashes):
+    """只更新清单中的快照条目；缺失条目追加，其余资产哈希不动。"""
+    updated = []
+    for manifest in manifests:
+        manifest = Path(manifest)
+        if not manifest.is_file():
+            continue
+        try:
+            lines = manifest.read_text(encoding='utf-8').splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        entries = set()
+        changed = False
+        for index, line in enumerate(lines):
+            parts = line.strip().split(None, 1)
+            if len(parts) != 2:
+                continue
+            relative = parts[1].strip()
+            if relative.startswith('*'):
+                relative = relative[1:]
+            entries.add(relative)
+            if relative in hashes:
+                replacement = '%s  %s' % (hashes[relative], relative)
+                if line != replacement:
+                    lines[index] = replacement
+                    changed = True
+        for relative in sorted(hashes):
+            if relative not in entries:
+                lines.append('%s  %s' % (hashes[relative], relative))
+                changed = True
+        if changed:
+            manifest.write_text(
+                '\n'.join(lines).rstrip('\n') + '\n', encoding='utf-8')
+        updated.append(str(manifest))
+    return updated
+
+
+def write_release_audit_snapshot(report, out=OUT, markdown_out=OUT_MARKDOWN,
+                                 manifests=MANIFESTS):
+    """把 JSON 与 Markdown 一起落盘，并同步两份 SHA-256 清单。"""
+    out = Path(out)
+    markdown_out = Path(markdown_out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    markdown_out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n',
+                   encoding='utf-8')
+    markdown_out.write_text(render_release_audit_markdown(report), encoding='utf-8')
+    hashes = {
+        out.name: sha256_file(out),
+        markdown_out.name: sha256_file(markdown_out),
+    }
+    return {
+        'json': str(out),
+        'markdown': str(markdown_out),
+        'manifests': sync_release_manifests(manifests, hashes),
+        'hashes': hashes,
+    }
+
+
 def main():
     required = [
         'README.md', 'README.en.md', 'LICENSE', 'SECURITY.md', 'CONTRIBUTING.md',
@@ -285,7 +436,7 @@ def main():
         'local_release_ready': all(c['status'] != 'fail' for c in checks.values()),
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
+    write_release_audit_snapshot(report)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report['local_release_ready'] else 1
 

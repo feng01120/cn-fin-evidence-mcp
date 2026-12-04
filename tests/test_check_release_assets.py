@@ -15,6 +15,32 @@ SPEC = importlib.util.spec_from_file_location(
 check_release_assets = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(check_release_assets)
 
+AUDIT_SPEC = importlib.util.spec_from_file_location(
+    'release_audit', ROOT / 'scripts' / 'release_audit.py')
+release_audit = importlib.util.module_from_spec(AUDIT_SPEC)
+AUDIT_SPEC.loader.exec_module(release_audit)
+
+
+def make_audit_snapshot():
+    """生成与 release_audit.py 同源的 JSON/Markdown 快照。"""
+    report = {
+        'release': 'v0.2.4',
+        'generated_at': '2026-12-03T15:29:10.416009+00:00',
+        'checks': {
+            'required_files': {'status': 'pass', 'missing': []},
+            'data_audit': {
+                'status': 'pass',
+                'error_count': 0,
+                'warning_count': 75,
+                'pass': True,
+            },
+        },
+        'github_publish_blocked': False,
+        'local_release_ready': True,
+    }
+    return (json.dumps(report, ensure_ascii=False, indent=2) + '\n').encode('utf-8'), \
+        release_audit.render_release_audit_markdown(report).encode('utf-8')
+
 
 def write_asset(assets, relative, data):
     path = assets / relative
@@ -26,13 +52,14 @@ def write_asset(assets, relative, data):
 def make_release(directory):
     """构造与 dist/SHA256SUMS 同形的 6 项发布资产和清单。"""
     assets = directory / 'dist'
+    audit_json, audit_md = make_audit_snapshot()
     files = {
         'pybuild/cn_fin_evidence-0.2.4-py3-none-any.whl': b'wheel-data',
         'pybuild/cn_fin_evidence-0.2.4.tar.gz': b'sdist-data',
         'cn-fin-evidence-mcp-v0.2.4-60datasets-with-pdf.zip': b'offline-data',
         'cn-fin-evidence-mcp-v0.2.4-source.zip': b'source-data',
-        'RELEASE_AUDIT.md': b'# release audit\n',
-        'release_audit.json': b'{"release":"v0.2.4"}\n',
+        'RELEASE_AUDIT.md': audit_md,
+        'release_audit.json': audit_json,
     }
     lines = []
     for relative, data in files.items():
@@ -122,6 +149,31 @@ class TestCheckReleaseAssets(unittest.TestCase):
             }
         self.assertEqual(code, 0, result)
         self.assertEqual(before, after)
+
+    def test_missing_audit_markdown_fails_and_reports_field(self):
+        with tempfile.TemporaryDirectory() as td:
+            assets, manifest = make_release(Path(td))
+            (assets / 'RELEASE_AUDIT.md').unlink()
+            code, result = run_main(manifest, assets)
+        self.assertEqual(code, 1)
+        self.assertIn('RELEASE_AUDIT_MD_MISSING',
+                      [item['code'] for item in result['errors']])
+        self.assertIn('markdown', result['audit_snapshot']['fields'])
+
+    def test_audit_status_drift_fails_and_reports_field(self):
+        with tempfile.TemporaryDirectory() as td:
+            assets, manifest = make_release(Path(td))
+            markdown = assets / 'RELEASE_AUDIT.md'
+            markdown.write_text(
+                markdown.read_text(encoding='utf-8').replace(
+                    '| data_audit | pass |', '| data_audit | fail |'),
+                encoding='utf-8')
+            code, result = run_main(manifest, assets)
+        self.assertEqual(code, 1)
+        self.assertIn('RELEASE_AUDIT_STATUS_MISMATCH',
+                      [item['code'] for item in result['errors']])
+        self.assertIn('checks.data_audit.status',
+                      result['audit_snapshot']['fields'])
 
 
 if __name__ == '__main__':

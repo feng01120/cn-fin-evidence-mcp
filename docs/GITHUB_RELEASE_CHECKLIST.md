@@ -34,7 +34,9 @@
 python3 scripts/check_release_assets.py
 ```
 
-脚本读取 `dist/SHA256SUMS`，按清单中的相对路径逐个核对 SHA-256；缺失、哈希不符或出现当前版本未列入清单的资产时退出 1，并打印相对文件名。默认忽略更早版本的历史构建文件；把 Release 下载到干净目录后可用 `--strict-extra` 要求目录内容与清单严格一致。检查只读，不会修改现有资产。
+脚本读取 `dist/SHA256SUMS`，按清单中的相对路径逐个核对 SHA-256；缺失、哈希不符或出现当前版本未列入清单的资产时退出 1，并打印相对文件名。默认忽略更早版本的历史构建文件；把 Release 下载到干净目录后可用 `--strict-extra` 要求目录内容与清单严格一致。检查只读，不会修改现有资产。清单包含 `RELEASE_AUDIT.md` 与 `release_audit.json` 时，还会核对两者头部字段、检查项数量和逐项状态，Markdown 缺失或与 JSON 漂移时退出 1 并指出字段。
+
+`python3 scripts/release_audit.py` 会从同一次审计结果同时生成 `dist/release_audit.json` 与 `dist/RELEASE_AUDIT.md`，并更新 `dist/SHA256SUMS`、`dist/SHA256SUMS.github` 中这两个文件的哈希；不要再手工维护 Markdown 快照。
 
 `release_audit.py` 还会核对 `data/evidence_source_report.json` 的 `status`、`failure_count` 与 `datasets` / `facts_checked` / `rows_checked` 计数；报告缺失、未通过或与当前数据漂移时 `local_release_ready=false`。
 

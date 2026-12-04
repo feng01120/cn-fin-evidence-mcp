@@ -6,6 +6,10 @@
 资产根目录，逐个核对相对路径与 SHA-256。缺失、哈希漂移或出现当前版本
 未列入清单的资产时退出 1，并在输出中指出相对文件名。
 
+清单包含 ``release_audit.json`` 或 ``RELEASE_AUDIT.md`` 时，还会核对两者
+的 release、generated_at、local_release_ready、github_publish_blocked、
+检查项数量与逐项状态；Markdown 缺失或与 JSON 漂移时退出 1 并指出字段。
+
 清单只能保存相对路径；绝对路径、``..`` 越界和重复条目会被拒绝。脚本
 只读资产，不会改写被校验的文件或清单。
 
@@ -23,6 +27,8 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = ROOT / 'dist' / 'SHA256SUMS'
 MANIFEST_NAMES = frozenset(('SHA256SUMS', 'SHA256SUMS.github'))
+AUDIT_JSON_NAME = 'release_audit.json'
+AUDIT_MARKDOWN_NAME = 'RELEASE_AUDIT.md'
 DIGEST_RE = re.compile(r'^[0-9a-fA-F]{64}$')
 VERSION_RE = re.compile(r'(?<![\d.])(\d+\.\d+(?:\.\d+)?)(?![\d.])')
 
@@ -175,6 +181,182 @@ def find_extra_assets(assets_dir, expected_paths, release_version, strict_extra=
     return extra
 
 
+def parse_release_audit_markdown(text):
+    """解析自动生成的发布审计快照；返回头部字段与逐项状态。"""
+    snapshot = {
+        'release': None,
+        'generated_at': None,
+        'local_release_ready': None,
+        'github_publish_blocked': None,
+        'checks_count': None,
+        'checks': {},
+    }
+    for line in text.splitlines():
+        stripped = line.strip()
+        for key in ('release', 'generated_at', 'local_release_ready',
+                    'github_publish_blocked', 'checks'):
+            match = re.match(
+                r'^-\s+%s:\s*(?:`([^`]*)`|(.+?))\s*$' % key, stripped)
+            if not match:
+                continue
+            raw = (match.group(1) if match.group(1) is not None
+                   else match.group(2)).strip()
+            if key == 'checks':
+                try:
+                    snapshot['checks_count'] = int(raw)
+                except ValueError:
+                    snapshot['checks_count'] = None
+            elif key in ('local_release_ready', 'github_publish_blocked'):
+                lowered = raw.lower()
+                if lowered in ('true', 'false'):
+                    snapshot[key] = lowered == 'true'
+            else:
+                snapshot[key] = raw
+            break
+        if not (stripped.startswith('|') and stripped.endswith('|')):
+            continue
+        cells = [cell.strip() for cell in stripped.strip('|').split('|')]
+        if len(cells) != 3:
+            continue
+        name, status = cells[0], cells[1]
+        if not re.match(r'^[a-z][a-z0-9_]*$', name):
+            continue
+        if name == 'check' or set(name) <= set('-: '):
+            continue
+        snapshot['checks'].setdefault(name, status)
+    return snapshot
+
+
+def check_release_audit_snapshot(assets_dir):
+    """核对 release_audit.json 与同次生成的 RELEASE_AUDIT.md 是否一致。"""
+    assets_dir = Path(assets_dir)
+    json_path = assets_dir / AUDIT_JSON_NAME
+    markdown_path = assets_dir / AUDIT_MARKDOWN_NAME
+    result = {
+        'status': 'fail',
+        'json': label(json_path),
+        'markdown': label(markdown_path),
+        'release': None,
+        'checks': 0,
+        'fields': [],
+        'errors': [],
+    }
+
+    def add_error(code, field, detail, expected=None, actual=None, path=None):
+        result['fields'].append(field)
+        error = {
+            'code': code,
+            'file': label(path or markdown_path),
+            'field': field,
+            'detail': detail,
+        }
+        if expected is not None:
+            error['expected'] = expected
+        if actual is not None:
+            error['actual'] = actual
+        result['errors'].append(error)
+
+    report = None
+    if not json_path.is_file():
+        add_error('RELEASE_AUDIT_JSON_MISSING', 'json',
+                  '缺少机器可读审计结果', path=json_path)
+    else:
+        try:
+            report = json.loads(json_path.read_text(encoding='utf-8'))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            add_error('RELEASE_AUDIT_JSON_INVALID', 'json',
+                      '无法解析 JSON: %s' % exc, path=json_path)
+        if report is not None and not isinstance(report, dict):
+            add_error('RELEASE_AUDIT_JSON_ROOT', 'json',
+                      'JSON 根节点不是对象', path=json_path)
+            report = None
+
+    if not markdown_path.is_file():
+        add_error('RELEASE_AUDIT_MD_MISSING', 'markdown',
+                  '缺少 Markdown 快照')
+        return result
+
+    try:
+        markdown = markdown_path.read_text(encoding='utf-8')
+    except (OSError, UnicodeDecodeError) as exc:
+        add_error('RELEASE_AUDIT_MD_INVALID', 'markdown',
+                  '无法读取 Markdown: %s' % exc)
+        return result
+
+    snapshot = parse_release_audit_markdown(markdown)
+    for key, field in (('release', 'release'),
+                       ('generated_at', 'generated_at'),
+                       ('local_release_ready', 'local_release_ready'),
+                       ('github_publish_blocked', 'github_publish_blocked'),
+                       ('checks_count', 'checks')):
+        if snapshot[key] is None:
+            add_error('RELEASE_AUDIT_MARKDOWN_FIELD_MISSING', field,
+                      'Markdown 缺少 %s 字段' % field)
+
+    if report is None:
+        return result
+
+    result['release'] = report.get('release')
+    checks = report.get('checks')
+    if not isinstance(checks, dict):
+        add_error('RELEASE_AUDIT_JSON_CHECKS', 'checks',
+                  'JSON checks 不是对象', path=json_path)
+        checks = {}
+    result['checks'] = len(checks)
+
+    if (snapshot['release'] is not None
+            and snapshot['release'] != report.get('release')):
+        add_error('RELEASE_AUDIT_RELEASE_MISMATCH', 'release',
+                  'Markdown 与 JSON 的 release 不一致',
+                  expected=report.get('release'), actual=snapshot['release'])
+    if (snapshot['generated_at'] is not None
+            and snapshot['generated_at'] != report.get('generated_at')):
+        add_error('RELEASE_AUDIT_GENERATED_AT_MISMATCH', 'generated_at',
+                  'Markdown 与 JSON 的 generated_at 不一致',
+                  expected=report.get('generated_at'),
+                  actual=snapshot['generated_at'])
+    expected_local = bool(report.get('local_release_ready'))
+    if (snapshot['local_release_ready'] is not None
+            and snapshot['local_release_ready'] != expected_local):
+        add_error('RELEASE_AUDIT_LOCAL_READY_MISMATCH', 'local_release_ready',
+                  'Markdown 与 JSON 的 local_release_ready 不一致',
+                  expected=expected_local,
+                  actual=snapshot['local_release_ready'])
+    expected_blocked = bool(report.get('github_publish_blocked'))
+    if (snapshot['github_publish_blocked'] is not None
+            and snapshot['github_publish_blocked'] != expected_blocked):
+        add_error('RELEASE_AUDIT_PUBLISH_BLOCKED_MISMATCH',
+                  'github_publish_blocked',
+                  'Markdown 与 JSON 的 github_publish_blocked 不一致',
+                  expected=expected_blocked,
+                  actual=snapshot['github_publish_blocked'])
+    if (snapshot['checks_count'] is not None
+            and snapshot['checks_count'] != len(checks)):
+        add_error('RELEASE_AUDIT_CHECKS_COUNT_MISMATCH', 'checks',
+                  'Markdown 与 JSON 的 checks 数量不一致',
+                  expected=len(checks), actual=snapshot['checks_count'])
+
+    expected_names = set(checks)
+    actual_names = set(snapshot['checks'])
+    for name in sorted(expected_names - actual_names):
+        add_error('RELEASE_AUDIT_CHECK_MISSING', 'checks.%s' % name,
+                  'Markdown 缺少检查项')
+    for name in sorted(actual_names - expected_names):
+        add_error('RELEASE_AUDIT_CHECK_EXTRA', 'checks.%s' % name,
+                  'Markdown 多出检查项')
+    for name in sorted(expected_names & actual_names):
+        value = checks[name]
+        expected_status = value.get('status') if isinstance(value, dict) else None
+        if snapshot['checks'][name] != expected_status:
+            add_error('RELEASE_AUDIT_STATUS_MISMATCH', 'checks.%s.status' % name,
+                      '检查项状态不一致',
+                      expected=expected_status, actual=snapshot['checks'][name])
+
+    if not result['errors']:
+        result['status'] = 'pass'
+    return result
+
+
 def check_release_assets(manifest_path=DEFAULT_MANIFEST, assets_dir=None,
                          strict_extra=False):
     """核对清单与资产，返回可序列化结果；不修改任何资产。"""
@@ -237,6 +419,13 @@ def check_release_assets(manifest_path=DEFAULT_MANIFEST, assets_dir=None,
             'file': label(assets_dir),
             'detail': '资产目录不存在',
         })
+
+    if AUDIT_JSON_NAME in expected_paths or AUDIT_MARKDOWN_NAME in expected_paths:
+        snapshot = check_release_audit_snapshot(assets_dir)
+        result['audit_snapshot'] = snapshot
+        result['errors'].extend(snapshot['errors'])
+    else:
+        result['audit_snapshot'] = {'status': 'skipped'}
 
     result['status'] = 'pass' if not (
         result['missing'] or result['mismatches'] or result['extra'] or result['errors']
