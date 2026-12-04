@@ -4,7 +4,9 @@
 import argparse
 import json
 import os
+from pathlib import Path
 
+from .audit import verify as verify_audit
 from .doctor import build_report
 from .extract import build_dataset, snippet_hit_rate
 from .mapping import METRICS, REQUIRED_METRICS
@@ -108,6 +110,11 @@ def cmd_demo(args):
     return demo_main()
 
 
+def cmd_audit_verify(args):
+    path = Path(args.path) if args.path else _data_dir(args) / 'audit.jsonl'
+    return verify_audit(path, allow_legacy=args.allow_legacy)
+
+
 def cmd_serve(args):
     data_path = _data_dir(args)
     if not data_path.is_dir():
@@ -147,6 +154,15 @@ def main():
 
     d = sub.add_parser('demo', help='30 秒证据链演示（无需 PDF）')
     d.set_defaults(func=cmd_demo)
+
+    audit = sub.add_parser('audit', help='审计日志维护')
+    audit_sub = audit.add_subparsers(dest='audit_cmd', required=True)
+    audit_verify = audit_sub.add_parser('verify', help='校验审计日志 SHA-256 哈希链')
+    audit_verify.add_argument('--path', default=None,
+                              help='审计日志路径；默认 <data>/audit.jsonl')
+    audit_verify.add_argument('--allow-legacy', action='store_true',
+                              help='允许 T21 前无哈希的旧记录作为未校验前缀')
+    audit_verify.set_defaults(func=cmd_audit_verify)
 
     s = sub.add_parser('serve', help='启动 MCP Server（stdio）')
     s.set_defaults(func=cmd_serve)
