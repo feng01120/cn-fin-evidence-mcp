@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-186%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-190%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -54,7 +54,7 @@ The tool names and order above are checked against [`docs/tool_schema.json`](doc
 - 20 non-financial A-share companies, 2023–2025, 60 datasets.
 - 2,016 verified facts, 8,352 statement rows, 34 metric definitions, 9 ratios.
 - Audit result: **0 errors / 75 known warnings**; acceptance `true`.
-- Tests: **186 / 186 passed**.
+- Tests: **190 / 190 passed**.
 - Ten material restatement differences reviewed one by one: **10/10 confirmed true restatements, 0 extraction errors**.
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored. `data/audit_warning_baseline.json` stores only their categories and SHA-256 fingerprints; any new warning makes the audit exit 1, while resolved warnings are reported without failing.
@@ -121,7 +121,7 @@ Verify the local audit-log hash chain (new records must match both `prev_hash` a
 python3 scripts/verify_audit_log.py --allow-legacy
 ```
 
-Check that the data-audit and acceptance reports agree on company, dataset, error/warning and hard-check counts:
+Check that the data-audit, acceptance and per-dataset rebuild reports agree on company, dataset, error/warning, hard-check, quality-gate, dataset-path and facts/rows counts:
 
 ```bash
 python3 scripts/check_reports.py

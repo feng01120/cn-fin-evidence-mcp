@@ -38,11 +38,46 @@ def acceptance_report(**overrides):
     return report
 
 
-def write_reports(directory, audit, acceptance):
+def write_reports(directory, audit, acceptance, rebuild=None):
     (directory / 'audit_report.json').write_text(
         json.dumps(audit, ensure_ascii=False), encoding='utf-8')
     (directory / 'acceptance_report.json').write_text(
         json.dumps(acceptance, ensure_ascii=False), encoding='utf-8')
+    (directory / 'rebuild_report.json').write_text(
+        json.dumps([] if rebuild is None else rebuild, ensure_ascii=False),
+        encoding='utf-8')
+
+
+def make_dataset(data_dir, code='600519', fact_count=1, row_count=1,
+                 quality_gate='pass'):
+    dataset = Path(data_dir) / code / '2025-12-31' / '2026-04-17'
+    dataset.mkdir(parents=True)
+    meta = {
+        'company': {'code': code, 'name': '测试公司', 'short_name': '测试'},
+        'period': '2025',
+        'report_date': '2025-12-31',
+        'announce_date': '2026-04-17',
+        'quality_gate': quality_gate,
+        'fact_count': fact_count,
+        'row_count': row_count,
+    }
+    (dataset / 'meta.json').write_text(
+        json.dumps(meta, ensure_ascii=False), encoding='utf-8')
+    (dataset / 'facts.json').write_text(
+        json.dumps([{'evidence_id': '%s-%d' % (code, i)}
+                    for i in range(fact_count)], ensure_ascii=False),
+        encoding='utf-8')
+    (dataset / 'rows.json').write_text(
+        json.dumps([{'page': 1} for _ in range(row_count)], ensure_ascii=False),
+        encoding='utf-8')
+    return {
+        'code': code,
+        'year': '2025',
+        'dataset': '%s/2025-12-31/2026-04-17' % code,
+        'fact_count': fact_count,
+        'row_count': row_count,
+        'quality_gate': quality_gate,
+    }
 
 
 def run_main(directory):
@@ -56,7 +91,12 @@ class TestCheckReports(unittest.TestCase):
     def test_repo_reports_are_consistent(self):
         code, output = run_main(ROOT / 'data')
         self.assertEqual(code, 0, output)
-        self.assertEqual(json.loads(output)['mismatches'], [])
+        result = json.loads(output)
+        self.assertEqual(result['mismatches'], [])
+        self.assertEqual(result['rebuild']['records'], 60)
+        self.assertEqual(result['rebuild']['current_datasets'], 60)
+        self.assertEqual(result['rebuild']['facts_total'], 2016)
+        self.assertEqual(result['rebuild']['rows_total'], 8352)
 
     def test_missing_report_fails(self):
         with tempfile.TemporaryDirectory() as td:
@@ -99,6 +139,62 @@ class TestCheckReports(unittest.TestCase):
             code, output = run_main(directory)
         self.assertEqual(code, 1)
         self.assertIn('MISSING_FIELD', output)
+
+    def test_rebuild_missing_current_dataset_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            directory = Path(td)
+            make_dataset(directory)
+            write_reports(directory, audit_report(), acceptance_report())
+            code, output = run_main(directory)
+        result = json.loads(output)
+        self.assertEqual(code, 1)
+        self.assertIn('REBUILD_EXTRA_DATASET',
+                      [m['reason'] for m in result['mismatches']])
+
+    def test_rebuild_record_without_current_dataset_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            directory = Path(td)
+            record = {
+                'code': '600519', 'year': '2025',
+                'dataset': '600519/2025-12-31/2026-04-17',
+                'fact_count': 0, 'row_count': 0, 'quality_gate': 'pass',
+            }
+            write_reports(directory, audit_report(), acceptance_report(),
+                          rebuild=[record])
+            code, output = run_main(directory)
+        result = json.loads(output)
+        self.assertEqual(code, 1)
+        self.assertIn('REBUILD_DATASET_MISSING',
+                      [m['reason'] for m in result['mismatches']])
+
+    def test_rebuild_fact_count_drift_fails_with_key_and_field(self):
+        with tempfile.TemporaryDirectory() as td:
+            directory = Path(td)
+            record = make_dataset(directory)
+            record['fact_count'] = 2
+            write_reports(directory, audit_report(), acceptance_report(),
+                          rebuild=[record])
+            code, output = run_main(directory)
+        result = json.loads(output)
+        self.assertEqual(code, 1)
+        mismatch = next(m for m in result['mismatches']
+                        if m.get('reason') == 'REBUILD_FACT_COUNT_DRIFT')
+        self.assertEqual(mismatch['dataset'], '600519/2025')
+        self.assertEqual(mismatch['field'], 'fact_count')
+
+    def test_rebuild_quality_gate_fail_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            directory = Path(td)
+            record = make_dataset(directory)
+            record['quality_gate'] = 'fail'
+            write_reports(directory, audit_report(), acceptance_report(),
+                          rebuild=[record])
+            code, output = run_main(directory)
+        result = json.loads(output)
+        self.assertEqual(code, 1)
+        mismatch = next(m for m in result['mismatches']
+                        if m.get('reason') == 'REBUILD_QUALITY_GATE')
+        self.assertEqual(mismatch['actual'], 'fail')
 
 
 if __name__ == '__main__':
