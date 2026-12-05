@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-206%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-210%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -54,7 +54,7 @@ The tool names and order above are checked against [`docs/tool_schema.json`](doc
 - 20 non-financial A-share companies, 2023–2025, 60 datasets.
 - 2,016 verified facts, 8,352 statement rows, 34 metric definitions, 9 ratios.
 - Audit result: **0 errors / 75 known warnings**; acceptance `true`.
-- Tests: **206 / 206 passed**.
+- Tests: **210 / 210 passed**.
 - Ten material restatement differences reviewed one by one: **10/10 confirmed true restatements, 0 extraction errors**.
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored. `data/audit_warning_baseline.json` stores only their categories and SHA-256 fingerprints; any new warning makes the audit exit 1, while resolved warnings are reported without failing.
@@ -95,7 +95,7 @@ Check README install-example and tool-table consistency (JSON examples, relative
 python3 scripts/check_docs.py
 ```
 
-Check the MCP client configuration examples (`mcpServers` / `servers` structure, `fin-evidence` command, `--data` argument and secret scan):
+Check the three MCP client configuration examples (`mcpServers` / `servers` structure, `fin-evidence` command, `--data` argument and secret scan):
 
 ```bash
 python3 scripts/check_client_examples.py
@@ -169,7 +169,7 @@ After `pip install -e .`:
 }
 ```
 
-VS Code uses `.vscode/mcp.json` with `servers` instead of `mcpServers`. The `/absolute/path/to/cn-fin-evidence-mcp/data` value in `examples/claude-desktop.json` is a documentation placeholder; replace it with the absolute path to your local `data/` directory. `${workspaceFolder}/data` is expanded by VS Code. Do not put real credentials or personal paths in either example. Run `python3 scripts/check_client_examples.py` to check the JSON structure, the `--data` argument and accidental secrets.
+VS Code uses `.vscode/mcp.json` with `servers` instead of `mcpServers`. Cursor uses `examples/cursor-mcp.json` with the same `mcpServers` container (typically copied to `~/.cursor/mcp.json`). The `/absolute/path/to/cn-fin-evidence-mcp/data` value in `examples/claude-desktop.json` and `examples/cursor-mcp.json` is a documentation placeholder; replace it with the absolute path to your local `data/` directory. `${workspaceFolder}/data` is expanded by VS Code. Do not put real credentials or personal paths in these three examples. Run `python3 scripts/check_client_examples.py` to check the JSON structure, the `--data` argument and accidental secrets.
 
 MCP `initialize` reports `serverInfo.name=cn-fin-evidence` and `serverInfo.version=0.2.4`, sourced from the package version and `pyproject.toml`; clients should not treat the MCP SDK version (for example `1.30.0`) as the service version.
 

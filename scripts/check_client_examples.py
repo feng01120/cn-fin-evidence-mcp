@@ -5,8 +5,9 @@
 检查目标：
 1. examples/claude-desktop.json 使用 mcpServers；
 2. .vscode/mcp.json 使用 servers 且 type=stdio；
-3. 两个示例的命令都是 fin-evidence，args 以 serve 结尾并带 --data 参数；
-4. JSON 中不出现常见密钥模式或敏感字段。
+3. examples/cursor-mcp.json 使用 mcpServers；
+4. 三个示例的命令都是 fin-evidence，args 以 serve 结尾并带 --data 参数；
+5. JSON 中不出现常见密钥模式或敏感字段。
 
 文档中的 `/absolute/path/...` 与 `${workspaceFolder}/data` 是占位符，
 本脚本只校验存在非空数据路径，不要求该路径在当前机器上真实存在。
@@ -43,6 +44,7 @@ class ExampleSpec:
 EXAMPLES = (
     ExampleSpec('Claude Desktop', ROOT / 'examples' / 'claude-desktop.json', 'mcpServers'),
     ExampleSpec('VS Code', ROOT / '.vscode' / 'mcp.json', 'servers', 'stdio'),
+    ExampleSpec('Cursor', ROOT / 'examples' / 'cursor-mcp.json', 'mcpServers'),
 )
 
 
@@ -192,11 +194,14 @@ def main(argv=None) -> int:
                         help='Claude Desktop 示例路径')
     parser.add_argument('--vscode', default=str(EXAMPLES[1].path),
                         help='VS Code 示例路径')
+    parser.add_argument('--cursor', default=str(EXAMPLES[2].path),
+                        help='Cursor 示例路径')
     args = parser.parse_args(argv)
 
     specs = (
         ExampleSpec('Claude Desktop', Path(args.claude), 'mcpServers'),
         ExampleSpec('VS Code', Path(args.vscode), 'servers', 'stdio'),
+        ExampleSpec('Cursor', Path(args.cursor), 'mcpServers'),
     )
     summaries = []
     errors: List[Dict[str, str]] = []
