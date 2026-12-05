@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-203%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-206%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -54,7 +54,7 @@ The tool names and order above are checked against [`docs/tool_schema.json`](doc
 - 20 non-financial A-share companies, 2023–2025, 60 datasets.
 - 2,016 verified facts, 8,352 statement rows, 34 metric definitions, 9 ratios.
 - Audit result: **0 errors / 75 known warnings**; acceptance `true`.
-- Tests: **203 / 203 passed**.
+- Tests: **206 / 206 passed**.
 - Ten material restatement differences reviewed one by one: **10/10 confirmed true restatements, 0 extraction errors**.
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored. `data/audit_warning_baseline.json` stores only their categories and SHA-256 fingerprints; any new warning makes the audit exit 1, while resolved warnings are reported without failing.
@@ -150,7 +150,7 @@ Run the environment self-check first:
 fin-evidence --data data doctor
 ```
 
-Exit code 0 means the data directory, datasets, PDFs and key dependencies are all visible. The output includes the Python version, package version, dataset count, PDF count, versions of `mcp` / `pymupdf` / `pydantic` / `requests`, plus three coverage counts: `datasets_with_pdf`, `datasets_missing_pdf` and `pdf_meta_mismatch`. `datasets_with_pdf` counts datasets whose `meta.source_file` exists under `raw/`; `datasets_missing_pdf` counts datasets with a missing or undeclared PDF; `pdf_meta_mismatch` counts a PDF referenced by more than one dataset, or a PDF under `raw/` that no metadata declares. For `repo` / `custom`, a missing PDF or metadata mismatch sets `quality=warning` while the exit code stays 0; `package_demo` intentionally ships without PDF originals, so its missing count is still shown but quality stays pass. `data.data_source` distinguishes `repo` (repository `data/`), `package_demo` (the packaged 2-company / 6-dataset demo) and `custom` (another directory selected by `--data` or `FIN_EVIDENCE_DATA`). If the data directory is missing, the command exits with code 2 and returns `error.code=DATA_DIR_NOT_FOUND`. If any dataset's `meta.json` is corrupt or its root is not an object, the command exits with code 1, returning `error.code=DATASET_INVALID` and `error.file=meta.json` without an uncaught exception.
+Exit code 0 means the data directory, datasets, PDFs and key dependencies are all visible. The output includes the Python version, package version, dataset count, PDF count, versions of `mcp` / `pymupdf` / `pydantic` / `requests`, plus three PDF coverage counts: `datasets_with_pdf`, `datasets_missing_pdf` and `pdf_meta_mismatch`. It also reports `quality_gate_pass` / `quality_gate_warning` / `quality_gate_fail`, `cross_source_pass` / `cross_source_pass_with_restatement` / `cross_source_fail`, `datasets_missing_structured` and `datasets_missing_second_source`: the first two groups aggregate each dataset's `meta.quality_gate` and `cross_source_gate`, while the last two count datasets without `structured.json` or `sina.json`. `datasets_with_pdf` counts datasets whose `meta.source_file` exists under `raw/`; `datasets_missing_pdf` counts datasets with a missing or undeclared PDF; `pdf_meta_mismatch` counts a PDF referenced by more than one dataset, or a PDF under `raw/` that no metadata declares. For `repo` / `custom`, a missing PDF, metadata mismatch, missing `structured.json` or missing `sina.json` sets `quality=warning` while the exit code stays 0; `package_demo` intentionally ships without PDF originals, so missing PDFs do not degrade quality, but missing coverage layers still set warning. `data.data_source` distinguishes `repo` (repository `data/`), `package_demo` (the packaged 2-company / 6-dataset demo) and `custom` (another directory selected by `--data` or `FIN_EVIDENCE_DATA`). If the data directory is missing, the command exits with code 2 and returns `error.code=DATA_DIR_NOT_FOUND`. If any dataset's `meta.json` is corrupt or its root is not an object, the command exits with code 1, returning `error.code=DATASET_INVALID` and `error.file=meta.json` without an uncaught exception.
 
 Data directory resolution: empty `--data` or `FIN_EVIDENCE_DATA` falls back to the repository `data/` directory or the packaged `demo_data`; relative paths resolve against the repository root; absolute paths stay unchanged; an explicit missing directory returns `DATA_DIR_NOT_FOUND` without loading any dataset.
 

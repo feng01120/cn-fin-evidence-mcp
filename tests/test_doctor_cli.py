@@ -25,7 +25,7 @@ class TestDoctorCli(unittest.TestCase):
             code = main()
         return code, json.loads(out.getvalue())
 
-    def make_dataset(self, root, code, source_file):
+    def make_dataset(self, root, code, source_file, layers=()):
         dataset = Path(root) / code / '2025-12-31' / '2026-04-17'
         dataset.mkdir(parents=True)
         (dataset / 'meta.json').write_text(json.dumps({
@@ -34,7 +34,10 @@ class TestDoctorCli(unittest.TestCase):
             'report_date': '2025-12-31',
             'announce_date': '2026-04-17',
             'source_file': source_file,
+            'quality_gate': 'pass',
         }), encoding='utf-8')
+        for name in layers:
+            (dataset / ('%s.json' % name)).write_text(json.dumps({'metrics': {}}), encoding='utf-8')
 
     def test_doctor_success_reports_environment(self):
         code, report = self.run_cli('--data', str(DATA), 'doctor')
@@ -134,7 +137,9 @@ class TestDoctorCli(unittest.TestCase):
         self.assertEqual(report['data']['datasets_with_pdf'], 1)
         self.assertEqual(report['data']['datasets_missing_pdf'], 0)
         self.assertEqual(report['data']['pdf_meta_mismatch'], 0)
-        self.assertEqual(report['quality']['status'], 'pass')
+        self.assertEqual(report['data']['datasets_missing_structured'], 1)
+        self.assertEqual(report['data']['datasets_missing_second_source'], 1)
+        self.assertEqual(report['quality']['status'], 'warning')
 
     def test_doctor_repo_pdf_coverage_is_complete(self):
         report = build_report(DATA)
@@ -145,6 +150,50 @@ class TestDoctorCli(unittest.TestCase):
         self.assertEqual(data['datasets_missing_pdf'], 0)
         self.assertEqual(data['pdf_meta_mismatch'], 0)
         self.assertEqual(report['quality']['status'], 'pass')
+
+    def test_doctor_repo_quality_and_coverage_summary(self):
+        report = build_report(DATA)
+        data = report['data']
+        self.assertEqual(data['quality_gate_pass'], 60)
+        self.assertEqual(data['quality_gate_warning'], 0)
+        self.assertEqual(data['quality_gate_fail'], 0)
+        self.assertEqual(data['cross_source_pass'], 55)
+        self.assertEqual(data['cross_source_pass_with_restatement'], 5)
+        self.assertEqual(data['cross_source_fail'], 0)
+        self.assertEqual(data['datasets_missing_structured'], 0)
+        self.assertEqual(data['datasets_missing_second_source'], 0)
+        self.assertEqual(report['quality']['status'], 'pass')
+
+    def test_doctor_package_demo_quality_and_coverage_summary(self):
+        report = build_report(DEMO)
+        data = report['data']
+        self.assertEqual(data['data_source'], 'package_demo')
+        self.assertEqual(data['quality_gate_pass'], 6)
+        self.assertEqual(data['quality_gate_warning'], 0)
+        self.assertEqual(data['quality_gate_fail'], 0)
+        self.assertEqual(data['cross_source_pass'], 4)
+        self.assertEqual(data['cross_source_pass_with_restatement'], 2)
+        self.assertEqual(data['cross_source_fail'], 0)
+        self.assertEqual(data['datasets_missing_structured'], 0)
+        self.assertEqual(data['datasets_missing_second_source'], 0)
+        self.assertEqual(report['quality']['status'], 'pass')
+
+    def test_doctor_missing_coverage_layers_is_warning_not_fail(self):
+        with tempfile.TemporaryDirectory() as td:
+            raw = Path(td) / 'raw'
+            raw.mkdir()
+            self.make_dataset(td, '600519', '600519_2025.pdf', layers=('structured',))
+            self.make_dataset(td, '000001', '000001_2025.pdf', layers=('sina',))
+            (raw / '600519_2025.pdf').write_bytes(b'%PDF-1.4')
+            (raw / '000001_2025.pdf').write_bytes(b'%PDF-1.4')
+            code, report = self.run_cli('--data', str(td), 'doctor')
+        self.assertEqual(code, 0)
+        self.assertNotIn('error', report)
+        self.assertEqual(report['data']['datasets_missing_structured'], 1)
+        self.assertEqual(report['data']['datasets_missing_second_source'], 1)
+        self.assertEqual(report['data']['quality_gate_pass'], 2)
+        self.assertEqual(report['data']['cross_source_pass'], 2)
+        self.assertEqual(report['quality']['status'], 'warning')
 
     def test_doctor_missing_pdf_is_warning_not_fail(self):
         with tempfile.TemporaryDirectory() as td:

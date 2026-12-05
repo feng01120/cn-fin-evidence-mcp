@@ -89,6 +89,43 @@ def _pdf_coverage(datasets, raw_dir: Path) -> Dict[str, int]:
     }
 
 
+def _dataset_quality_summary(datasets) -> Dict[str, int]:
+    """汇总质量门、三源门与结构化/第二源覆盖层缺失情况。"""
+    summary = {
+        'quality_gate_pass': 0,
+        'quality_gate_warning': 0,
+        'quality_gate_fail': 0,
+        'cross_source_pass': 0,
+        'cross_source_pass_with_restatement': 0,
+        'cross_source_fail': 0,
+        'datasets_missing_structured': 0,
+        'datasets_missing_second_source': 0,
+    }
+    quality_key = {
+        'pass': 'quality_gate_pass',
+        'warning': 'quality_gate_warning',
+        'fail': 'quality_gate_fail',
+    }
+    cross_key = {
+        'pass': 'cross_source_pass',
+        'pass_with_restatement': 'cross_source_pass_with_restatement',
+        'fail': 'cross_source_fail',
+    }
+    for item in datasets:
+        qgate = item.get('quality_gate')
+        if qgate in quality_key:
+            summary[quality_key[qgate]] += 1
+        cgate = item.get('cross_source_gate')
+        if cgate in cross_key:
+            summary[cross_key[cgate]] += 1
+        dataset_path = Path(item.get('path') or '')
+        if not (dataset_path / 'structured.json').is_file():
+            summary['datasets_missing_structured'] += 1
+        if not (dataset_path / 'sina.json').is_file():
+            summary['datasets_missing_second_source'] += 1
+    return summary
+
+
 def build_report(data_dir) -> Dict[str, Any]:
     """返回 doctor 的四区块信封；数据目录不存在时返回 DATA_DIR_NOT_FOUND。"""
     path = Path(data_dir)
@@ -101,9 +138,12 @@ def build_report(data_dir) -> Dict[str, Any]:
         return _dataset_invalid_error(exc)
     data_source = _data_source(path)
     coverage = _pdf_coverage(datasets, path / 'raw')
+    quality_summary = _dataset_quality_summary(datasets)
     quality = 'pass'
-    if data_source != 'package_demo' and (
-            coverage['datasets_missing_pdf'] or coverage['pdf_meta_mismatch']):
+    pdf_issue = coverage['datasets_missing_pdf'] or coverage['pdf_meta_mismatch']
+    layer_issue = (quality_summary['datasets_missing_structured']
+                   or quality_summary['datasets_missing_second_source'])
+    if (data_source != 'package_demo' and pdf_issue) or layer_issue:
         quality = 'warning'
     return {
         'data': {
@@ -116,6 +156,7 @@ def build_report(data_dir) -> Dict[str, Any]:
             'datasets_with_pdf': coverage['datasets_with_pdf'],
             'datasets_missing_pdf': coverage['datasets_missing_pdf'],
             'pdf_meta_mismatch': coverage['pdf_meta_mismatch'],
+            **quality_summary,
             'dependencies': _dependency_versions(),
         },
         'evidence': [],
