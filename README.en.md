@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-210%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-217%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -54,7 +54,7 @@ The tool names and order above are checked against [`docs/tool_schema.json`](doc
 - 20 non-financial A-share companies, 2023–2025, 60 datasets.
 - 2,016 verified facts, 8,352 statement rows, 34 metric definitions, 9 ratios.
 - Audit result: **0 errors / 75 known warnings**; acceptance `true`.
-- Tests: **210 / 210 passed**.
+- Tests: **217 / 217 passed**.
 - Ten material restatement differences reviewed one by one: **10/10 confirmed true restatements, 0 extraction errors**.
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored. `data/audit_warning_baseline.json` stores only their categories and SHA-256 fingerprints; any new warning makes the audit exit 1, while resolved warnings are reported without failing.
@@ -129,6 +129,8 @@ python3 scripts/check_reports.py
 ```
 
 The full catalog of 20 structured error codes, trigger conditions and return shapes is in [`docs/ERROR_CODES.md`](docs/ERROR_CODES.md). CI runs `python3 scripts/check_docs.py --execute` to replay the README install commands in a temporary repository copy and isolated venv. Docker commands are documented separately in [`docs/DOCKER.md`](docs/DOCKER.md) and require a host that permits container namespaces.
+
+Document checks also verify `.github/ISSUE_TEMPLATE` (evidence dispute, installation/client) and `PULL_REQUEST_TEMPLATE.md`; missing files, required-field or label drift, reproduction-command changes, or missing sensitive-data warnings exit 1 with the file and field.
 
 Run the wheel demo guard (builds a wheel, installs it into a temporary venv without the repository `data/`, runs `pip check`, the demo, and a reviewed-restatement `verify_fact`; then starts `fin-evidence serve` over stdio to check seven tools, package version, and zero reads from `data/raw`):
 

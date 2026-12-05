@@ -1,0 +1,97 @@
+name: 证据争议
+description: 报告数字、科目口径、页码、原文片段或 evidence_id 对不上时使用。请勿粘贴密钥、个人信息或完整 PDF。
+title: "[证据争议] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢你帮忙核对证据链。提交前请先运行 `fin-evidence --data data doctor`，并尽量把问题缩到最小可复现范围。
+
+        **请勿粘贴** API key、访问令牌、私钥、个人信息或完整年报 PDF。只需要给出最小片段、页码或 evidence_id 和复现命令。
+  - type: dropdown
+    id: tool_name
+    attributes:
+      label: 工具名
+      description: 出现问题的 MCP 工具
+      options:
+        - list_companies
+        - get_statement
+        - get_ratio
+        - get_evidence
+        - verify_fact
+        - get_source_comparison
+        - get_quality_report
+    validations:
+      required: true
+  - type: dropdown
+    id: dispute_type
+    attributes:
+      label: 争议类型
+      options:
+        - 页码或原文片段不一致
+        - 科目口径不一致
+        - 单位或期间不一致
+        - 后发重述或追溯调整
+        - 计算值或三源核对不一致
+        - 其他证据回查问题
+    validations:
+      required: true
+  - type: input
+    id: dataset_code
+    attributes:
+      label: 数据集代码
+      description: 例如 600519；如涉及多家公司请用逗号分隔
+      placeholder: 600519
+    validations:
+      required: true
+  - type: input
+    id: period
+    attributes:
+      label: 数据集期间
+      description: 报告期、公告日或年度，例如 2025 或 2025-04-30
+      placeholder: 2025
+    validations:
+      required: true
+  - type: input
+    id: evidence_locator
+    attributes:
+      label: 页码或 evidence_id
+      description: 给出 PDF 页码、evidence_id，或能唯一定位原文片段的六元组字段
+      placeholder: page=37 或 600519-2025-total_assets-...
+    validations:
+      required: true
+  - type: textarea
+    id: actual_behavior
+    attributes:
+      label: 实际返回
+      description: 粘贴工具的实际输出片段，不要粘贴完整返回或完整 PDF
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected_behavior
+    attributes:
+      label: 期望结果与依据
+      description: 说明期望数字、科目、口径，以及对应年报页码或原文片段
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction_command
+    attributes:
+      label: 复现命令
+      description: 请给出可直接运行的最小命令，不要包含密钥、个人信息或完整 PDF
+      render: shell
+      placeholder: fin-evidence --data data ...
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: 安全确认
+      options:
+        - label: 我确认内容不含密钥、个人信息或完整 PDF
+          required: true
+        - label: 我已先运行 doctor，并保留可复现的最小片段
+          required: true

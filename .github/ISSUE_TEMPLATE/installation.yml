@@ -1,0 +1,90 @@
+name: 安装与客户端配置
+description: 安装失败、依赖冲突、fin-evidence 无法启动，或 Claude Desktop / VS Code / Cursor 等 MCP 客户端不兼容时使用。请勿粘贴密钥、个人信息或完整 PDF。
+title: "[安装/配置] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先对照 README 的安装步骤运行 `python3 scripts/check_docs.py` 与 `fin-evidence --data data doctor`，再提交最小复现信息。
+
+        **请勿粘贴** API key、访问令牌、私钥、个人信息或完整年报 PDF。日志请只保留报错行与命令，去掉绝对路径、用户名和完整返回体。
+  - type: dropdown
+    id: client
+    attributes:
+      label: MCP 客户端 / 运行方式
+      options:
+        - Claude Desktop
+        - VS Code
+        - Cursor
+        - 命令行 fin-evidence
+        - 其他 MCP 客户端
+    validations:
+      required: true
+  - type: input
+    id: client_version
+    attributes:
+      label: 客户端版本
+      description: 例如 Claude Desktop 1.x、VS Code 1.x 或 Cursor 1.x
+      placeholder: 版本号或 unknown
+    validations:
+      required: true
+  - type: dropdown
+    id: tool_name
+    attributes:
+      label: 相关工具名
+      description: 如问题发生在具体工具调用阶段请选择；安装阶段可选“不适用”
+      options:
+        - 不适用（安装或启动阶段）
+        - list_companies
+        - get_statement
+        - get_ratio
+        - get_evidence
+        - verify_fact
+        - get_source_comparison
+        - get_quality_report
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 操作系统、Python 版本与安装方式，例如 Linux / Python 3.12 / pip
+      placeholder: Linux, Python 3.12, pip
+    validations:
+      required: true
+  - type: textarea
+    id: install_command
+    attributes:
+      label: 安装命令
+      description: 请粘贴实际执行的安装命令，不要包含密钥或私有仓库凭据
+      render: shell
+      placeholder: python3 -m pip install -e .
+    validations:
+      required: true
+  - type: textarea
+    id: error_output
+    attributes:
+      label: 报错输出
+      description: 只保留关键报错行；不要粘贴完整日志、绝对路径或个人信息
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction_command
+    attributes:
+      label: 复现命令
+      description: 给出能复现问题的最小命令，例如 fin-evidence --data data doctor
+      render: shell
+      placeholder: fin-evidence --data data doctor
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: 安全确认
+      options:
+        - label: 我确认内容不含密钥、个人信息或完整 PDF
+          required: true
+        - label: 我已移除绝对路径、用户名和完整返回体
+          required: true

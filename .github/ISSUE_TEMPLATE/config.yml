@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安装与客户端配置
+    url: https://github.com/feng01120/cn-fin-evidence-mcp#readme
+    about: 先按 README 安装，并对照 examples/ 下的 Claude Desktop、VS Code、Cursor 配置示例。
+  - name: 证据口径与安全边界
+    url: https://github.com/feng01120/cn-fin-evidence-mcp/blob/main/SECURITY.md
+    about: 提交前阅读日志字段边界与敏感信息要求，不要附完整 PDF 或个人信息。
