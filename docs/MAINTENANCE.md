@@ -11,17 +11,18 @@
 | 检查项 | 可执行命令 | 通过标准 |
 |---|---|---|
 | 门禁清单一致性 | `python3 scripts/check_gate_commands.py` | 退出码 0；`required` 与 `verify_all.py` 的 `STEPS` 名称、顺序、数量一致，无缺失、多出或顺序漂移 |
+| 版本一致性 | `python3 scripts/check_version_consistency.py` | 退出码 0；`pyproject.toml`、包版本、`CHANGELOG.md` 最新版本、`docs/RELEASE_NOTES.md` 标题与 README 发布链接五处版本一致，CHANGELOG 标题格式统一 |
 | 文档与示例一致性 | `python3 scripts/check_docs.py` | 退出码 0，末行输出 `ALL PASS`；所有 Markdown 相对链接可达，README 的 JSON、工具表、命令与 Issue/PR 模板均通过 |
 | 工具 schema 快照 | `python3 scripts/check_tool_schema.py` | 退出码 0，输出 JSON 的 `status=pass`、`tools=7` 且 `errors=[]`；若公开 schema 确实变更，先人工审阅 diff，再单独执行 `--update`，不得在每日检查中自动更新快照 |
 | 错误码目录 | `python3 scripts/check_error_codes.py` | 退出码 0，输出 `PASS 错误码目录`；源码与文档的错误码集合一致，无缺失、重复或多余 |
 
 ## 每周检查
 
-每周至少一次，在干净工作区运行完整门禁。该入口与 AUTO-DEV 夜间门禁使用同一组 13 个步骤，已覆盖编译、单元测试、数据审计、20 条证据验收、证据原文全量复核、核心证据基准、审计日志哈希链、报告一致性、工具 schema、MCP stdio 冒烟、文档检查与错误码目录。
+每周至少一次，在干净工作区运行完整门禁。该入口与 AUTO-DEV 夜间门禁使用同一组 14 个步骤，已覆盖门禁清单、版本一致性、编译、单元测试、数据审计、20 条证据验收、证据原文全量复核、核心证据基准、审计日志哈希链、报告一致性、工具 schema、MCP stdio 冒烟、文档检查与错误码目录。
 
 | 检查项 | 可执行命令 | 通过标准 |
 |---|---|---|
-| 完整门禁 | `python3 scripts/verify_all.py` | 退出码 0；13 个步骤均输出 `PASS`，末行输出 `ALL PASS`；任一步 `FAIL` 会立即停止，按失败步骤的输出定位，不得跳过 |
+| 完整门禁 | `python3 scripts/verify_all.py` | 退出码 0；14 个步骤均输出 `PASS`，末行输出 `ALL PASS`；任一步 `FAIL` 会立即停止，按失败步骤的输出定位，不得跳过 |
 
 完整门禁通过是提交维护改动的必要条件。若只改了文档，也必须让文档检查与完整门禁一起通过，不能只看单步结果。
 
@@ -44,7 +45,7 @@
 
 | 顺序 | 检查项 | 可执行命令 | 通过标准 |
 |---|---|---|---|
-| 1 | 完整门禁 | `python3 scripts/verify_all.py` | 退出码 0；13 个步骤全部 `PASS`，末行 `ALL PASS` |
+| 1 | 完整门禁 | `python3 scripts/verify_all.py` | 退出码 0；14 个步骤全部 `PASS`，末行 `ALL PASS` |
 | 2 | wheel 安装与 demo | `python3 scripts/verify_wheel_demo.py` | 退出码 0；6 个步骤全部 `PASS`，末行 `ALL PASS` |
 | 3 | sdist 安装与 demo | `python3 scripts/verify_sdist_demo.py` | 退出码 0；5 个步骤全部 `PASS`，末行 `ALL PASS` |
 | 4 | README 命令与 Docker | `python3 scripts/check_docs.py --execute --require-docker` | 退出码 0，输出 `PASS 干净环境执行`；Docker 块必须实际完成 build/run，不能跳过。发布机没有 Docker 时，先用 `python3 scripts/check_docs.py --execute` 跑非 Docker 部分，并在发布记录中写明 Docker 未验证，不得宣称已通过 |

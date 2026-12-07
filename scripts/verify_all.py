@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""完整验收入口：门禁清单一致性 → 编译 → 单元测试 → 数据审计 → 20 条证据验收 → 证据原文全量复核 → 核心证据基准 → 审计日志哈希链 → 报告一致性 → 工具 schema 快照 → MCP stdio 冒烟 → 文档检查 → 错误码目录。
+"""完整验收入口：门禁清单一致性 → 版本一致性 → 编译 → 单元测试 → 数据审计 → 20 条证据验收 → 证据原文全量复核 → 核心证据基准 → 审计日志哈希链 → 报告一致性 → 工具 schema 快照 → MCP stdio 冒烟 → 文档检查 → 错误码目录。
 
 任一步失败立即停止，返回该步退出码；全部通过时打印每一步 PASS 与总耗时。
 """
@@ -22,6 +22,7 @@ def step_env():
 
 STEPS = [
     ('gate_commands', '门禁命令清单', [sys.executable, 'scripts/check_gate_commands.py']),
+    ('version_consistency', '版本一致性', [sys.executable, 'scripts/check_version_consistency.py']),
     ('compile', '编译检查', [sys.executable, '-m', 'compileall', '-q', 'src', 'scripts', 'tests']),
     ('test', '单元测试', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v']),
     ('audit', '数据审计', [sys.executable, 'scripts/audit_data.py', '--baseline',

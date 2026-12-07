@@ -46,6 +46,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Version consistency
+        run: python scripts/check_version_consistency.py
       - name: Error code catalog
         run: python scripts/check_error_codes.py
       - name: Report consistency
