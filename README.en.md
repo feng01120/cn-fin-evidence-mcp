@@ -177,6 +177,10 @@ MCP `initialize` reports `serverInfo.name=cn-fin-evidence` and `serverInfo.versi
 
 The Docker image is defined in [`Dockerfile`](Dockerfile); build and run commands live in [`docs/DOCKER.md`](docs/DOCKER.md).
 
+## Maintenance
+
+See the [maintenance handbook](docs/MAINTENANCE.md) for daily, weekly, monthly and pre-release checks. The full gate entry point is `python3 scripts/verify_all.py`.
+
 ## Limits
 
 - Not investment advice; values are only authoritative when they match the original annual report.

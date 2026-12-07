@@ -348,6 +348,10 @@ docs/            # 审计、规格、逐项重述审查
 - **v0.3**：跨章节一致性、扫描件 OCR、第二源进入覆盖层前的准入规则、审计日志外部签名/锚点；范围、风险与推荐顺序见 [v0.3 选项评估](docs/V0_3_OPTIONS.md)。
 - **v1.0**：持牌数据源适配、多期对比、行业模板、可复现的评估报告。
 
+## 维护
+
+日常、每周、每月与发布前检查见 [维护周期手册](docs/MAINTENANCE.md)；完整门禁入口为 `python3 scripts/verify_all.py`。
+
 ## 发布
 
 - [v0.2.4 Release Notes](docs/RELEASE_NOTES.md)
