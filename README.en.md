@@ -182,7 +182,7 @@ The Docker image is defined in [`Dockerfile`](Dockerfile); build and run command
 - Not investment advice; values are only authoritative when they match the original annual report.
 - Only text-based PDFs are supported. Scanned reports are out of scope.
 - No banks, insurers or securities firms yet.
-- Cross-chapter consistency, OCR, licensed data adapters and external audit-log signatures/anchors are roadmap items.
+- Cross-chapter consistency, OCR, licensed data adapters and external audit-log signatures/anchors are roadmap items; see [v0.3 options](docs/V0_3_OPTIONS.md) for scope, risks and recommended order.
 - Local `data/audit.jsonl` keeps only `time` / `tool` / `args` / `status` / `prev_hash` / `record_hash`; each new record is chained with SHA-256, free-text arguments are summarized, path-like values are redacted, and response bodies, page text and snippets are never written. Delete it before publishing; see [`SECURITY.md`](SECURITY.md).
 - PDFs are not committed to git; the full PDF bundle is a Release asset.
 
