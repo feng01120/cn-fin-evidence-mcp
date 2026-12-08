@@ -198,7 +198,7 @@ See the [maintenance handbook](docs/MAINTENANCE.md) for daily, weekly, monthly a
 
 ## Data and redistribution
 
-See [`DATA_SOURCES.md`](DATA_SOURCES.md). The repository contains derived JSON evidence, not the PDFs. Public annual reports remain subject to their original disclosure terms. Structured values from Eastmoney/Sina are research-only cross-checks, never a substitute for page evidence. Code is MIT; PyMuPDF is AGPL-3.0/commercial dual-licensed, so closed-source commercial distribution needs a separate license or a PDF-parser replacement.
+See [`DATA_SOURCES.md`](DATA_SOURCES.md). The repository contains derived JSON evidence, not the PDFs. Public annual reports remain subject to their original disclosure terms. Structured values from Eastmoney/Sina are research-only cross-checks, never a substitute for page evidence. Code is MIT; PyMuPDF is AGPL-3.0/commercial dual-licensed, so closed-source commercial distribution needs a separate license or a PDF-parser replacement. For adding a company or annual report, follow the [data update runbook](docs/DATA_UPDATE.md).
 
 ## License
 

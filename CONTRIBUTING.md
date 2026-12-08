@@ -26,4 +26,4 @@ fin-evidence --data data demo
 
 ## 数据贡献
 
-新增公司请优先选择文本型年报 PDF；扫描件暂不进入 verified 链路。提交时附上公司代码、报告期、公告日、源 URL 和 PDF SHA-256。
+新增公司请优先选择文本型年报 PDF；扫描件暂不进入 verified 链路。提交时附上公司代码、报告期、公告日、源 URL 和 PDF SHA-256；完整步骤、失败回退与人工复核边界见 [数据更新与复核 runbook](docs/DATA_UPDATE.md)。

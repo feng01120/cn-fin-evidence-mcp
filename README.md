@@ -356,7 +356,7 @@ docs/            # 审计、规格、逐项重述审查
 
 ## 维护
 
-日常、每周、每月与发布前检查见 [维护周期手册](docs/MAINTENANCE.md)；完整门禁入口为 `python3 scripts/verify_all.py`。
+日常、每周、每月与发布前检查见 [维护周期手册](docs/MAINTENANCE.md)；完整门禁入口为 `python3 scripts/verify_all.py`。新增公司、年度或重跑既有年报见 [数据更新与复核 runbook](docs/DATA_UPDATE.md)。
 
 ## 发布
 
