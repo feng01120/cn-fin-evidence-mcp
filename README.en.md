@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-52%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-75%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -34,13 +34,14 @@ The demo shows the original 2025 total-assets value of China Shenhua (601088), a
 - **Restatement handling**: original `as_reported` and later `restated_comparative` are kept side by side; reviewed material restatements are tagged `pass_with_restatement`, unreviewed ones still fail.
 - **Subject guard**: metric + statement + item alias must agree, or the tool returns `SUBJECT_MISMATCH`.
 - **Hard refusal**: unknown evidence, missing page, path traversal, bad tolerance and mismatched claims return structured errors instead of fabricated numbers.
+- **Audit hash chain + seal (v0.3.0)**: every tool call is chained (`seq/prev/hash`); `chain seal` anchors the head, entry count and a fingerprint per dataset. A changed number, page, snippet, bbox or source-PDF digest is reported as `dataset_changed`; a rolled-back tail as `entries_rolled_back`; a fully rewritten chain as `seal_head_mismatch`. Optional HMAC via `FIN_EVIDENCE_CHAIN_KEY` makes a rewrite impossible without the key.
 
-## Scope (v0.2.4 pilot)
+## Scope (v0.3.0 pilot)
 
 - 20 non-financial A-share companies, 2023–2025, 60 datasets.
 - 2,016 verified facts, 8,352 statement rows, 34 metric definitions, 9 ratios.
 - Audit result: **0 errors / 75 known warnings**; acceptance `true`.
-- Tests: **52 / 52 passed**.
+- Tests: **75 / 75 passed** (52 original + 23 hash-chain contract tests).
 - Ten material restatement differences reviewed one by one: **10/10 confirmed true restatements, 0 extraction errors**.
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored.

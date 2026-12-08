@@ -3,7 +3,6 @@
 
 import json
 import re
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -330,9 +329,15 @@ def find_sina_fact(dataset: Dict[str, Any], metric: str) -> Optional[Dict[str, A
     return None
 
 
-def append_audit(base: Path, record: Dict[str, Any]) -> None:
+def append_audit(base: Path, record: Dict[str, Any]) -> Dict[str, Any]:
+    """把一次调用写进审计链，返回链上条目（含 seq/hash）。
+
+    条目时间由链负责写入，payload 里不再重复存一份，避免同一条记录出现两个
+    互相矛盾的时间戳。
+    """
+    from . import hashchain
+
     base = Path(base)
     base.mkdir(parents=True, exist_ok=True)
-    record = {'time': datetime.now().astimezone().isoformat(timespec='seconds'), **record}
-    with (base / 'audit.jsonl').open('a', encoding='utf-8') as f:
-        f.write(json.dumps(record, ensure_ascii=False) + '\n')
+    payload = {k: v for k, v in record.items() if k != 'time'}
+    return hashchain.append(base / hashchain.AUDIT_FILE, payload)

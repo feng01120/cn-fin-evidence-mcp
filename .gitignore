@@ -9,3 +9,4 @@ data/audit.jsonl
 .pytest_cache/
 data/_staging/
 data/_legacy/
+data/_chain/seal.json

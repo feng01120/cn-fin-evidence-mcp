@@ -85,6 +85,22 @@ def cmd_demo(args):
     return demo_main()
 
 
+def cmd_chain(args):
+    """审计链：查看/校验当前状态，或把当前状态封印下来。"""
+    from . import hashchain
+
+    base = Path(args.data)
+    if args.action == 'seal':
+        doc = hashchain.seal(base)
+        print(json.dumps({'sealed': True, 'entries': doc['entries'], 'head': doc['head'],
+                          'datasets': len(doc['datasets']), 'keyed': doc['keyed'],
+                          'sealed_at': doc['sealed_at']}, ensure_ascii=False, indent=2))
+        return 0
+    report = hashchain.status(base)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if report['overall'] in ('pass', 'unsealed', 'empty') else 1
+
+
 def cmd_serve(args):
     data_path = Path(args.data)
     if data_path.exists():
@@ -119,6 +135,10 @@ def main():
 
     d = sub.add_parser('demo', help='30 秒证据链演示（无需 PDF）')
     d.set_defaults(func=cmd_demo)
+
+    c = sub.add_parser('chain', help='审计链：status 查看/校验，seal 封印当前状态')
+    c.add_argument('action', choices=['status', 'seal'], nargs='?', default='status')
+    c.set_defaults(func=cmd_chain)
 
     s = sub.add_parser('serve', help='启动 MCP Server（stdio）')
     s.set_defaults(func=cmd_serve)

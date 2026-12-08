@@ -3,10 +3,12 @@
 [English](README.en.md) | 简体中文
 
 > A 股财报证据链 MCP：**每个返回给 AI 的数字，都能回到年报页码；回不去的，拒答。**
+>
+> v0.3.0 起再加一道：**证据被改过一个数字，`chain status` 会说清是第几条审计、哪一份数据集。**
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-52%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-75%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -42,7 +44,7 @@ fin-evidence --data data demo
 
 `cn-fin-evidence-mcp` 把这些变成结构化字段，而不是提示词里的“请不要编造”。
 
-## 现在能做什么（v0.2.4 试点）
+## 现在能做什么（v0.3.0 试点）
 
 | 能力 | 状态 |
 |---|---|
@@ -62,7 +64,37 @@ fin-evidence --data data demo
 | 示例数据 | 20 家非金融公司 × 2023–2025 年，60 个数据集（2,016 facts / 8,352 rows） |
 | 指标覆盖 | 34 个指标定义（31 个必需）、9 个比率 |
 | 当前验收 | 随机 20 条证据 20/20 命中；行级审计 0 error / 75 warning；`acceptance=true` |
-| 单元/契约测试 | 52 / 52 通过 |
+| 审计链 | 每次工具调用上链（`seq/prev/hash`），断链能定位到第几条与原因 |
+| 封印 | `chain seal` 锚定 head、条目数与 60 份数据集指纹；重写、回滚、改事实均可检出 |
+| 单元/契约测试 | 75 / 75 通过（含 23 项审计链契约测试） |
+
+## 证据被改过？审计链与封印（v0.3.0）
+
+页码证据是存在本机 JSON 里的。把 `facts.json` 的 `value` 改掉、`page` 留着，工具照样会带着
+“第 56 页”把假数字返回给 AI——**证据链变伪证链，而调用方看不出来**。v0.3.0 挡这一层：
+
+```
+entry_n.hash = H( entry_{n-1}.hash ‖ canonical(payload) )   # 每次工具调用都上链
+seal.json:    entries / head / 每份数据集的指纹            # 链外锚点
+```
+
+| 你干了什么 | `chain status` 怎么说 |
+|---|---|
+| 改了一条审计记录 | `hash_mismatch`，并指出第几条 |
+| 删掉链中间一条 | `seq_gap` |
+| 改了一个数字 / 页码 / 片段 / bbox / 来源 PDF 摘要 | `dataset_changed`，列出数据集路径 |
+| 删掉封印之后的尾部记录 | `entries_rolled_back` |
+| 无密钥时从头重写整条链 | `seal_head_mismatch`（链自洽，但封印对不上） |
+| 改 v0.2.x 留下的旧格式前缀 | `legacy_tampered` |
+
+```bash
+fin-evidence --data data chain seal      # 构建/导入数据后建封印
+fin-evidence --data data chain status    # 体检：链 + 封印 + 数据集指纹
+export FIN_EVIDENCE_CHAIN_KEY='…'        # 可选：升级为 HMAC，没有口令就无法重算链
+```
+
+MCP 侧对应只读工具 `get_chain_status()`，返回 `overall`（`pass / unsealed / empty / key_missing / fail`）、
+`reasons` 与 `datasets_changed`。设计细节与边界见 [docs/CHAIN.md](docs/CHAIN.md)。
 
 ## 当前验收结果（可复跑）
 
@@ -137,6 +169,7 @@ docker run -i --rm cn-fin-evidence
 | `verify_fact` | 核对一个声称值 | 相对误差默认 1%；重述值匹配返回 `restatement_match + warning` |
 | `get_quality_report` | 勾稽与质量报告 | pass / warning / fail 计数，附 structured 与第二源状态 |
 | `get_source_comparison` | verified / 东方财富 / 新浪三源并排 | 返回三源数值、差异与状态；结构化源不替代页码证据 |
+| `get_chain_status` | 审计链与封印体检 | 链是否连续、封印是否对得上、哪些数据集在封印后被改动；只读 |
 
 返回统一为 `data`、`evidence`、`meta`、`quality` 四个区块；错误返回 `error.code`，不抛异常。
 
@@ -175,14 +208,14 @@ docker run -i --rm cn-fin-evidence
 
 ## 设计：六层落地情况
 
-| 层 | v0.2.4 做法 | 还没做 |
+| 层 | v0.3.0 做法 | 还没做 |
 |---|---|---|
 | 数据层 | verified PDF + 东方财富 structured 覆盖层 + 新浪交叉核对；`(code, report_date, announce_date)` 主键；披露值/计算值分开 | 母公司报表、TTM、更多独立源 |
 | 溯源层 | 六元组 + 原文片段 + bbox；行级科目也做页内命中；缺证据拒答 | 跨章节正文一致性校验 |
-| 工具层 | 七个只读工具，按报表/维度拆分，双 Schema 结构化 | 批量导出 |
+| 工具层 | 八个只读工具，按报表/维度拆分，双 Schema 结构化 | 批量导出 |
 | 校验层 | 4 项勾稽 + 0 值三分类 + 同比异常 + 科目三重拦截 + 披露日追溯分级 | 行业口径校验、跨章节比对 |
-| 合规层 | 本地审计日志；数据源与授权状态在文档标注 | 防篡改签名、权限模型、持牌源适配 |
-| 工程层 | 分页、截断、可组合、52 项契约测试；20 家 × 3 年批量重建；CI / Docker / demo | 托管演示、基准集 |
+| 合规层 | 本地审计日志 + 哈希链；`chain seal` 封印 60 份数据集指纹；可选 HMAC 密钥；数据源与授权状态在文档标注 | 权限模型、持牌源适配、外部时间戳 |
+| 工程层 | 分页、截断、可组合、75 项契约测试（含 23 项审计链）；20 家 × 3 年批量重建；CI / Docker / demo | 托管演示、基准集 |
 
 ## 数据与合规
 
@@ -201,7 +234,7 @@ docker run -i --rm cn-fin-evidence
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
-覆盖：六元组完整性、证据编号唯一、比率数值与证据对象、4 项勾稽、分页、命中/不匹配、未知证据/指标/游标/限流/容差拒答、缺少期初值的降级、复核重述门禁。
+覆盖：六元组完整性、证据编号唯一、比率数值与证据对象、4 项勾稽、分页、命中/不匹配、未知证据/指标/游标/限流/容差拒答、缺少期初值的降级、复核重述门禁；plus 审计链 23 项（确定性序列化、断点定位、删条/换序/坏行、旧格式前缀、HMAC、整链重写、回滚、数据集指纹）。
 
 自检报告与已知边界见 [`docs/AUDIT.md`](docs/AUDIT.md)。数据审计（需要原始 PDF）：
 
@@ -223,10 +256,12 @@ src/fin_evidence/
   subject.py     # 指标/报表/科目三重拦截
   ratios.py      # 比率公式与勾稽
   store.py       # 数据集与审计日志
+  hashchain.py   # 审计链、封印与数据集指纹（v0.3.0）
   server.py      # MCP 工具
-  cli.py         # build / inspect / demo / serve
+  cli.py         # build / inspect / demo / chain / serve
   demo.py        # 30 秒演示
 data/            # 已构建的示例数据集（JSON，随仓库）
+data/_chain/     # 封印文件 seal.json（chain seal 生成）
 data/raw/        # 60 份 PDF（约 262MB，不进 git，见 Release）
 scripts/         # 年报下载、数据审计、demo 渲染
 tests/           # 契约测试
@@ -239,12 +274,14 @@ docs/            # 审计、规格、逐项重述审查
 - **v0.2.2（已完成）**：structured 追溯分级、新浪第二源三源比对、抽取锚点/列/单位修复。
 - **v0.2.3（已完成）**：新浪扩展到 34 指标并成为第二 fallback；10 个重大追溯指标升级为 fail；raw PDF 随包。
 - **v0.2.4（已完成）**：10 条重大追溯逐项复核；已复核 material 改记 `pass_with_restatement`，未复核仍 fail；原始两套口径并列保存；GitHub 发布形态、CI、Docker、30 秒 demo。
-- **v0.3**：跨章节一致性、扫描件 OCR、第二源进入覆盖层前的准入规则、审计日志哈希链。
+- **v0.3.0（已完成）**：审计日志哈希链与封印——每次工具调用上链（`seq/prev/hash`），断链能定位到第几条与原因；`chain seal` 锚定 head 与 60 份数据集指纹，重写、回滚、改事实均可检出；可选 HMAC 密钥。23 项契约测试，总量 75 项。
+- **v0.3**：跨章节一致性、扫描件 OCR、第二源进入覆盖层前的准入规则（哈希链已完成）。
 - **v1.0**：持牌数据源适配、多期对比、行业模板、可复现的评估报告。
 
 ## 发布
 
-- [v0.2.4 Release Notes](docs/RELEASE_NOTES.md)
+- [v0.3.0 Release Notes](docs/RELEASE_NOTES.md)
+- [v0.2.4 Release Notes](docs/releases/v0.2.4.md)
 - [GitHub 发布清单](docs/GITHUB_RELEASE_CHECKLIST.md)
 - [Launch Kit](docs/LAUNCH_KIT.md)
 

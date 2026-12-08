@@ -1,65 +1,67 @@
-# v0.2.4 Release Notes
+# v0.3.0 Release Notes
 
-发布日期：2026-11-24
+发布日期：2026-12-08
 
-GitHub：https://github.com/feng01120/cn-fin-evidence-mcp  
-Release：https://github.com/feng01120/cn-fin-evidence-mcp/releases/tag/v0.2.4
+GitHub：https://github.com/feng01120/cn-fin-evidence-mcp
+Release：https://github.com/feng01120/cn-fin-evidence-mcp/releases/tag/v0.3.0
 
 ## 一句话
 
-10 条重大追溯差异逐项复核完毕；已复核的真实追溯按 `pass_with_restatement` 通过门禁，未复核仍 fail。同时补齐 GitHub 发布形态、CI、Docker、30 秒 demo 和完整发布审计。
+证据链再补一层：**每次工具调用上链，每份数据集封指纹**。数字被改过、页码被换过、审计被删过，
+`chain status` 都能指出是第几条、哪一份数据——而不是笼统地说“校验失败”。
+
+## 为什么现在做这个
+
+v0.2.4 的门禁能保证“没证据就拒答”，但证据本身是磁盘上的 JSON。
+把 `facts.json` 里的 `value` 改掉、`page` 保留，工具照样会带着真实页码把假数字返回给 AI。
+对一份要给金融从业者用的工具来说，这是比幻觉更隐蔽的问题：**幻觉能被质疑，伪证不能。**
 
 ## 变更
 
-- **门禁**
-  - 新增 `src/fin_evidence/review.py`，从 `data/material_review.json` 读取已复核例外。
-  - `restatement_material` + 已复核：数据集记 `pass_with_restatement`。
-  - 未复核 material：仍 `fail`；`verified_isolated` 始终 `fail`。
-  - 原始 `structured.json` / `sina.json` 中的 `quality=fail` 保留为审计信号；工具层返回 `warning + reviewed_restatement`。
-- **数据**
-  - 10 条重大追溯 10/10 确认真实追溯、0 条抽取错误。
-  - 原始 `as_reported` 与后发 `restated_comparative` 并列保存，不覆盖。
-- **工具**
-  - `verify_fact` 新增 `restatement_match`：声称值匹配后发重述值时返回 warning，而不是误报 fail。
-  - `fin-evidence demo`：30 秒终端演示，不需要 PDF。
-- **发布工程**
-  - GitHub Actions CI（Python 3.10/3.11/3.12，52 项测试 + MCP stdio 冒烟）。
-  - Release workflow：tag `v*` 时构建 wheel/sdist 并附加到 Release。
-  - Dockerfile / `.vscode/mcp.json` / Claude Desktop 示例配置。
-  - wheel 内置 2 家公司 / 6 个数据集的离线 demo 数据。
-  - README 首屏加入 demo GIF、badges、快速开始、范围与限制；新增 English README。
-  - SECURITY / CONTRIBUTING / DATA_SOURCES / THIRD_PARTY_LICENSES。
+- **新增 `src/fin_evidence/hashchain.py`**
+  - 确定性序列化 `canonical()`：键升序、无空格、保留中文，整数值浮点归一（`1` 与 `1.0` 同摘要）。
+  - 审计链：`entry_n.hash = H(entry_{n-1}.hash ‖ canonical(payload))`，首条 prev 为 64 位 0。
+  - `verify()` 逐条重算，在第一个断点停下并给出 `seq` 与原因：`hash_mismatch` / `prev_mismatch` /
+    `seq_gap` / `malformed_line` / `legacy_after_chain` / `unknown_alg` / `key_missing`。
+  - 旧格式前缀不重写历史：v0.2.x 的扁平审计行单独算 `legacy.digest`，被改一样能发现。
+  - `append()` 追加前先验链，**断链之上拒绝写入**，否则“断在哪里”永远说不清。
+  - 封印 `seal()`：写 `data/_chain/seal.json`，锚定条目数 N、第 N 条 hash、旧格式前缀摘要、
+    每份数据集指纹；封印动作本身也上链。
+  - 数据集指纹覆盖 `meta/facts/rows/ratios/checks` 与 `meta.source_sha256`——改一个页码、一个片段、
+    一个 bbox，或换掉源 PDF，都会变。
+  - `status()` 判定的是“封印里那条记录是否仍是链上同一位置的那一条”，所以封印之后继续追加
+    是正常的；能抓的是**回滚**（删尾部）与**重写**（从头重算）。
+  - 可选 HMAC：`FIN_EVIDENCE_CHAIN_KEY` 一设，链与封印都改用 `hmac-sha256`，没口令就重算不出来。
+- **CLI**
+  - `fin-evidence --data data chain seal`：建封印。
+  - `fin-evidence --data data chain status`：体检，`overall` ∈ `pass / unsealed / empty / key_missing / fail`，非 pass 退出码为 1。
+- **MCP**
+  - 新增只读工具 `get_chain_status()`，返回 `data / evidence / meta / quality` 四区块，
+    `data.anchor.datasets_changed` 直接列出被改过的数据集路径。
+- **审计日志**
+  - `store.append_audit()` 改为写入链（`seq / prev / hash / alg / time / record`），
+    旧扁平格式继续可读，不破坏已有部署。
+- **测试**
+  - 新增 `tests/test_hashchain.py` 23 项：确定性序列化、链自洽、值篡改定位、指针篡改、
+    删中间条、换序、坏行、旧格式前缀保护与隔离、HMAC 缺钥/错钥、封印签名、
+    整链重写、尾部回滚、封印后追加仍有效、数据集指纹变更。
+  - 全量 75 / 75 通过（原 52 项未改动）。
+- **文档**
+  - 新增 `docs/CHAIN.md`：设计、状态语义、启用 HMAC、边界（不防“建封印前已改”、
+    不防“有写权限者改完再重封印”、不加密、不覆盖 `data/raw/` 的 PDF 本体）。
+  - README 增加“证据被改过？审计链与封印”一节与篡改-报错对照表；路线图 v0.3.0 标记完成。
 
-## 验收
+## 升级注意
 
-| 项目 | 结果 |
-|---|---:|
-| 数据集 / 公司 | 60 / 20 |
-| facts / rows | 2,016 / 8,352 |
-| 数据审计 | 0 error / 75 warning |
-| material failure | 0 |
-| 已复核 material | 10 |
-| 验收 | `acceptance=true` |
-| 三源门禁 | pass 55 + pass_with_restatement 5 |
-| 测试 | 52 / 52 |
-| GitHub Actions CI | Python 3.10 / 3.11 / 3.12 全部通过 |
-| MCP stdio 冒烟 | 7 tools；证据与重述核对通过 |
+- 老部署第一次跑 `chain status` 会得到 `unsealed`（链是好的但还没封印），这是**预期**的；
+  跑一次 `chain seal` 即可。
+- 已有 `audit.jsonl` 的旧记录不会被打散或丢弃，作为 `legacy` 前缀继续参与校验。
+- 若无密钥链已被改过，封印只能证明“现在和封印时不一样”，指不出具体改了哪一条——
+  这时链自身会指出断点序号，两者配合看。
 
-## 资产
+## 发布清单
 
-- `cn_fin_evidence-0.2.4-py3-none-any.whl`：Python wheel，内置 demo 数据。
-- `cn_fin_evidence-0.2.4.tar.gz`：源码分发包。
-- `cn-fin-evidence-mcp-v0.2.4-60datasets-with-pdf.zip`：完整数据 + 60 份 PDF。
-- `cn-fin-evidence-mcp-v0.2.4-source.zip`：不含 `data/raw` 的源码包。
-- `RELEASE_AUDIT.md` / `release_audit.json`：完整发布审计报告与机器可读结果。
-- `SHA256SUMS`：本地包结构的校验和。
-- `SHA256SUMS.github`：按 GitHub Release 平铺文件名编写的校验和，下载后可直接 `sha256sum -c`。
-
-## 已知限制
-
-- 只覆盖 20 家非金融 A 股公司、2023–2025 年；银行/保险/券商未纳入。
-- 75 条 warning 仍保留：54 条现金口径差异，21 条结构化指标无 verified 交叉核对。
-- 600690/2023 现金净增加额披露颗粒度有限；601088/2025 六项后发证据来自 2026 年三季报比较数，不是 2025 年报页码。
-- PDF 解析依赖 PyMuPDF（AGPL-3.0 或商业许可）；闭源商业分发需单独处理。
-- Dockerfile 已提供，但本次构建环境没有 Docker daemon，未实际构建镜像。
-- 已发布到 GitHub `feng01120/cn-fin-evidence-mcp`；`v0.2.4` Release 含 wheel、sdist、完整离线包、源码包与审计报告。
+- 源码：`src/fin_evidence/hashchain.py`、`cli.py`、`server.py`、`store.py`
+- 测试：`tests/test_hashchain.py`
+- 文档：`docs/CHAIN.md`、`README.md`、`docs/RELEASE_NOTES.md`（本文件）
+- 版本：`pyproject.toml` / `fin_evidence.__version__` → 0.3.0
