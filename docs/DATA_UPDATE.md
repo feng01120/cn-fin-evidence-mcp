@@ -202,7 +202,7 @@ python3 scripts/verify_all.py
 | `verify_all.py` | 14 个步骤全部 PASS，末行 `ALL PASS` |
 | Git | `git status` 不出现 `data/raw/` 的 PDF、`data/audit.jsonl` 或密钥 |
 
-当前基线为 60 个数据集、20 家公司、2,016 facts、8,352 rows、75 条 warning、224 项测试；数据规模变化后这些数字都要按实际结果同步，不能继续沿用。
+当前基线为 60 个数据集、20 家公司、2,016 facts、8,352 rows、75 条 warning、231 项测试；数据规模变化后这些数字都要按实际结果同步，不能继续沿用。
 
 ## 7. 数据规模变化时必须同步的固定计数
 

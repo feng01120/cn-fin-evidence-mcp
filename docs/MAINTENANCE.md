@@ -12,7 +12,8 @@
 |---|---|---|
 | 门禁清单一致性 | `python3 scripts/check_gate_commands.py` | 退出码 0；`required` 与 `verify_all.py` 的 `STEPS` 名称、顺序、数量一致，无缺失、多出或顺序漂移 |
 | 版本一致性 | `python3 scripts/check_version_consistency.py` | 退出码 0；`pyproject.toml`、包版本、`CHANGELOG.md` 最新版本、`docs/RELEASE_NOTES.md` 标题与 README 发布链接五处版本一致，CHANGELOG 标题格式统一 |
-| 文档与示例一致性 | `python3 scripts/check_docs.py` | 退出码 0，末行输出 `ALL PASS`；所有 Markdown 相对链接可达，README 的 JSON、工具表、命令与 Issue/PR 模板均通过 |
+| 依赖许可证一致性 | `python3 scripts/check_dependency_licenses.py` | 退出码 0；`pyproject.toml` 的运行时直接依赖与 `THIRD_PARTY_LICENSES.md` 表格一一覆盖，无缺失、多出或重复 |
+| 文档与示例一致性 | `python3 scripts/check_docs.py` | 退出码 0，末行输出 `ALL PASS`；所有 Markdown 相对链接可达，README 的 JSON、工具表、命令、Issue/PR 模板与依赖许可证覆盖均通过 |
 | 工具 schema 快照 | `python3 scripts/check_tool_schema.py` | 退出码 0，输出 JSON 的 `status=pass`、`tools=7` 且 `errors=[]`；若公开 schema 确实变更，先人工审阅 diff，再单独执行 `--update`，不得在每日检查中自动更新快照 |
 | 错误码目录 | `python3 scripts/check_error_codes.py` | 退出码 0，输出 `PASS 错误码目录`；源码与文档的错误码集合一致，无缺失、重复或多余 |
 

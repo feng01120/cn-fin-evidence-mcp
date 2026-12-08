@@ -48,6 +48,8 @@ jobs:
           python-version: "3.12"
       - name: Version consistency
         run: python scripts/check_version_consistency.py
+      - name: Dependency license coverage
+        run: python scripts/check_dependency_licenses.py
       - name: Error code catalog
         run: python scripts/check_error_codes.py
       - name: Report consistency

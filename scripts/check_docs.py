@@ -8,7 +8,9 @@
 4. README.md / README.en.md 的工具表与 docs/tool_schema.json 的 7 个工具
    名称、顺序、数量一致，无缺失、多出或重复；
 5. .github/ISSUE_TEMPLATE 与 PULL_REQUEST_TEMPLATE.md 由
-   scripts/check_templates.py 校验，避免模板漂移或泄露敏感信息。
+   scripts/check_templates.py 校验，避免模板漂移或泄露敏感信息；
+6. pyproject.toml 的运行时直接依赖与 THIRD_PARTY_LICENSES.md 表格由
+   scripts/check_dependency_licenses.py 核对，缺失、多出或重复都失败。
 
 加 --execute 后，把仓库复制到临时目录，用独立的 `.venv` 按 README 的
 安装命令重新安装依赖，并逐块执行 README 中的 bash 命令。这样不会污染
@@ -43,6 +45,7 @@ KNOWN_COMMANDS = {
 TOOL_SCHEMA = ROOT / 'docs' / 'tool_schema.json'
 TOOL_TABLE_SECTIONS = (('README.md', '工具'), ('README.en.md', 'Tools'))
 TEMPLATE_CHECKER = ROOT / 'scripts' / 'check_templates.py'
+DEPENDENCY_LICENSE_CHECKER = ROOT / 'scripts' / 'check_dependency_licenses.py'
 EXPECTED_TOOL_COUNT = 7
 TOOL_NAME_RE = re.compile(r'`([a-z][a-z0-9_]*)`')
 INIT_REQUEST = json.dumps({
@@ -523,6 +526,20 @@ def main() -> int:
         print(output)
         return 1
     print('PASS GitHub Issue/PR 模板: scripts/check_templates.py 校验通过')
+
+    license_proc = subprocess.run(
+        [sys.executable, str(DEPENDENCY_LICENSE_CHECKER)],
+        cwd=str(ROOT),
+        text=True,
+        capture_output=True,
+    )
+    if license_proc.returncode != 0:
+        print('FAIL 依赖许可证覆盖')
+        output = ((license_proc.stdout or '') + '\n' +
+                  (license_proc.stderr or '')).strip()
+        print(output)
+        return 1
+    print('PASS 依赖许可证覆盖: pyproject.toml 运行时直接依赖与 THIRD_PARTY_LICENSES.md 表格一致')
 
     commands, command_parse_errors = bash_commands(all_blocks)
     if command_parse_errors:

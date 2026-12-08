@@ -52,6 +52,7 @@
 - 核心证据黄金基准集固定 12 个案例，覆盖 7 个工具、4 类拒答、1 条已复核重述与 1 条 structured 无页码；`scripts/run_evidence_benchmark.py` 生成 `data/benchmark_report.json`，预期错误码、页码或质量状态不符即失败。
 - 门禁命令清单由 `scripts/check_gate_commands.py` 守卫：在 AUTO-DEV 环境下只读比较 `project.json` 的 `required` 与 `verify_all.py` 的 `STEPS` 名称、顺序、数量，任一漂移退出 1；独立仓库没有 `project.json` 时安全跳过，不执行任何测试或审计命令。
 - 版本一致性由 `scripts/check_version_consistency.py` 守卫：核对 `pyproject.toml` 的 `[project].version`、`fin_evidence.__version__`、`CHANGELOG.md` 最新版本、`docs/RELEASE_NOTES.md` 标题与 README 发布链接；版本缺失、标题格式不统一、版本乱序或任一漂移退出 1。
+- 依赖许可证覆盖由 `scripts/check_dependency_licenses.py` 守卫：读取 `pyproject.toml` 的 `[project].dependencies`，按 PEP 503 规范化包名后与 `THIRD_PARTY_LICENSES.md` 的“组件 / 许可证”表格逐项比较；缺失、多出或重复条目退出 1。该检查已接入 `scripts/check_docs.py` 与 CI 的 docs job；`[build-system].requires` 不计入运行时直接依赖。
 - `doctor` 汇总 `datasets_with_pdf` / `datasets_missing_pdf` / `pdf_meta_mismatch`，并输出 `quality_gate_pass` / `quality_gate_warning` / `quality_gate_fail`、`cross_source_pass` / `cross_source_pass_with_restatement` / `cross_source_fail`、`datasets_missing_structured` 与 `datasets_missing_second_source`：PDF 三项按 `meta.source_file` 核对 `raw/` 的存在、缺失、重复引用与未声明文件；质量门按 `meta.quality_gate` 汇总，三源门按 `cross_source_gate` 汇总，覆盖层缺失按各数据集是否缺少 `structured.json` / `sina.json` 计数。`repo` / `custom` 缺 PDF、PDF 元数据不一致、缺 structured 或第二源时 `quality=warning`、退出码仍为 0；`package_demo` 无 PDF 原文按设计不因 PDF 缺失降级，但缺覆盖层仍降 warning。
 - 审计、验收与逐数据集重建报告由 `scripts/check_reports.py` 联合守卫：重建报告必须覆盖当前 `list_datasets` 的每个 `code+year`，`quality_gate=pass`，`dataset` 指向同一路径，`fact_count` / `row_count` 与 `facts.json` / `rows.json` 条数一致；缺失、额外记录或计数漂移即退出 1。
 - 审计日志哈希链校验由 `fin_evidence.audit` 提供单一实现，内置 CLI `fin-evidence audit verify` 支持 `--path` 与 `--allow-legacy`，输出 `status/records/chain_records/legacy_records`；仓库脚本 `scripts/verify_audit_log.py` 复用该实现，不再维护第二套校验逻辑。有效链退出 0，字段篡改、删除中间条或断链退出 1。
@@ -60,7 +61,7 @@
 ## 当前落地（v0.2.4 试点）
 
 - 20 家非金融公司 × 2023–2025 年，60 个数据集；全部 `verified`、`quality_gate=pass`；5 个数据集 `cross_source_gate=pass_with_restatement`（10 个已复核真实追溯），其余 55 个 `pass`，fail 0。
-- 2,016 条 facts、8,352 条 rows；60 份年报 PDF；224 项契约测试。
+- 2,016 条 facts、8,352 条 rows；60 份年报 PDF；231 项契约测试。
 - wheel 与 sdist 内置 2 家公司 / 6 个数据集 demo 与 `material_review.json`；CI 的 `wheel-demo` / `sdist-demo` 作业分别在隔离 venv 中验证 demo、已复核重述识别与 `pip check`；wheel-demo 还会通过 stdio 启动 `fin-evidence serve`，校验 7 个工具、`serverInfo.version`、`restatement_match` 与 `data/raw` 零读取。
 - 验收：随机 20 条证据 20/20 命中；4 项硬勾稽 240/240 pass；行级审计 0 error / 75 warning；`material_failure_count=0`、`reviewed_material_count=10`；`acceptance=true`。
 - structured：60/60 数据集、1,200 指标；1,123 一致、46 追溯、10 重大追溯（已复核，`pass_with_restatement`）、21 无法核对；普通条目无页码证据只作 warning。

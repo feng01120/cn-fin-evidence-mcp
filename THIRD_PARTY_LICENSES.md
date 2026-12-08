@@ -26,3 +26,11 @@ pip check
 ```
 
 2026-11-24 的 v0.2.4 审计结果：90 个已安装包，0 个已知漏洞；直接依赖中只有 PyMuPDF 需要商业注意。
+
+## 自动覆盖检查
+
+`scripts/check_dependency_licenses.py` 只比较 `pyproject.toml` 的 `[project].dependencies` 运行时直接依赖，与上表组件列按 PEP 503 规范化后逐项比对；`[build-system].requires` 属于构建工具，不计入本表。缺失、多出或重复条目退出 1；该检查已接入 `scripts/check_docs.py` 与 CI 的 docs job。
+
+```bash
+python3 scripts/check_dependency_licenses.py
+```
