@@ -9,7 +9,32 @@ permissions:
   contents: read
 
 jobs:
+  prepare-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download raw annual reports from v0.2.4 offline bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/offline data/raw
+          gh release download v0.2.4 \
+            --repo "${{ github.repository }}" \
+            --pattern "cn-fin-evidence-mcp-v0.2.4-60datasets-with-pdf.zip" \
+            --dir /tmp/offline
+          unzip -q /tmp/offline/cn-fin-evidence-mcp-v0.2.4-60datasets-with-pdf.zip 'data/raw/*' -d .
+          test "$(find data/raw -maxdepth 1 -name '*.pdf' | wc -l)" -eq 60
+      - name: Upload raw annual reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: raw-annual-reports
+          path: data/raw
+          retention-days: 1
+          compression-level: 0
+
   test:
+    needs: prepare-data
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -18,6 +43,10 @@ jobs:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-annual-reports
+          path: data/raw
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
@@ -39,10 +68,15 @@ jobs:
         run: python scripts/smoke_mcp.py
 
   docs:
+    needs: prepare-data
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-annual-reports
+          path: data/raw
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
