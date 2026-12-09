@@ -7,7 +7,7 @@
 3. fin-evidence demo 不依赖仓库 data/，仍能跑出重述演示；
 4. 安装后的 verify_fact 能识别已复核的后发重述；
 5. 通过标准输入输出启动 `fin-evidence serve`，initialize 返回包版本，tools/list
-   恰好 7 个工具，verify_fact 返回 restatement_match；
+   恰好 8 个工具，verify_fact 返回 restatement_match；
 6. 全程不得读取仓库 data/raw，并用 sitecustomize 审计钩子记录违规读取。
 
 该脚本只使用临时目录，不写入仓库构建产物。
@@ -26,6 +26,7 @@ LEDGER = 'fin_evidence/demo_data/material_review.json'
 EXPECTED_TOOLS = (
     'list_companies', 'get_statement', 'get_ratio', 'get_evidence',
     'verify_fact', 'get_source_comparison', 'get_quality_report',
+    'get_chain_status',
 )
 RAW_ROOT = ROOT / 'data' / 'raw'
 

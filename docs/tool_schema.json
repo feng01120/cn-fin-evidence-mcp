@@ -2,6 +2,29 @@
   "schema_version": 1,
   "tools": [
     {
+      "name": "get_chain_status",
+      "description": "返回审计链与封印状态：链是否连续、head 是否与封印一致、哪些数据集在封印后被改动。",
+      "input_schema": {
+        "properties": {},
+        "title": "get_chain_statusArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "get_chain_statusOutput",
+        "type": "object"
+      }
+    },
+    {
       "name": "get_evidence",
       "description": "取回一个数字的六元组：公司、期间、指标、数值、单位、页码与原文片段。\n\n    支持两种调用：evidence_id，或 stock_code + period + metric。",
       "input_schema": {

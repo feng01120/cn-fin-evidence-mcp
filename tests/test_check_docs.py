@@ -29,7 +29,7 @@ class TestCheckDocs(unittest.TestCase):
         errors = check_docs.tool_table_errors()
         self.assertEqual(errors, [])
         expected = check_docs.load_tool_schema_names()
-        self.assertEqual(len(expected), 7)
+        self.assertEqual(len(expected), 8)
         for name, section in check_docs.TOOL_TABLE_SECTIONS:
             self.assertEqual(check_docs.parse_tool_table(ROOT / name, section), expected)
 

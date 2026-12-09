@@ -26,9 +26,9 @@ class TestVerifyWheelDemo(unittest.TestCase):
                 with self.assertRaises(verify_wheel_demo.WheelCheckError):
                     verify_wheel_demo.check_server_info(bad, '0.2.4')
 
-    def test_tool_list_must_be_exactly_seven(self):
+    def test_tool_list_must_be_exactly_eight(self):
         tools = [{'name': name} for name in verify_wheel_demo.EXPECTED_TOOLS]
-        self.assertEqual(len(verify_wheel_demo.check_tools(tools)), 7)
+        self.assertEqual(len(verify_wheel_demo.check_tools(tools)), 8)
         for bad in (
             tools[:-1],
             tools + [{'name': 'extra_tool'}],

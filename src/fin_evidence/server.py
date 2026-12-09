@@ -532,6 +532,30 @@ def get_quality_report(stock_code: str, period: str,
                         'unreviewed_material': material_review['unreviewed']}}
 
 
+@mcp.tool()
+def get_chain_status() -> Dict[str, Any]:
+    """返回审计链与封印状态：链是否连续、head 是否与封印一致、哪些数据集在封印后被改动。"""
+    from . import hashchain
+
+    report = hashchain.status(BASE)
+    _audit('get_chain_status', {}, 'ok')
+    changed = report['anchor'].get('datasets_changed') or []
+    status_map = {'pass': 'pass', 'unsealed': 'warning', 'empty': 'warning'}
+    quality = status_map.get(report['overall'], 'fail')
+    return {
+        'data': report,
+        'evidence': [],
+        'meta': {'chain_path': str(Path(BASE) / hashchain.AUDIT_FILE),
+                 'seal_path': str(hashchain.seal_path(BASE)),
+                 'key_env': hashchain.KEY_ENV,
+                 'keyed': report['chain']['keyed']},
+        'quality': {'status': quality,
+                    'overall': report['overall'],
+                    'reasons': report['reasons'],
+                    'datasets_changed': changed},
+    }
+
+
 def main():
     mcp.run()
 

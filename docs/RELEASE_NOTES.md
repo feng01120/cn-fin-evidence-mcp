@@ -1,65 +1,65 @@
-# v0.2.4 Release Notes
+# v0.3.1 Release Notes
 
-发布日期：2026-11-24
+发布日期：2026-12-09
 
-GitHub：https://github.com/feng01120/cn-fin-evidence-mcp  
-Release：https://github.com/feng01120/cn-fin-evidence-mcp/releases/tag/v0.2.4
+GitHub：https://github.com/feng01120/cn-fin-evidence-mcp
+Release：https://github.com/feng01120/cn-fin-evidence-mcp/releases/tag/v0.3.1
 
 ## 一句话
 
-10 条重大追溯差异逐项复核完毕；已复核的真实追溯按 `pass_with_restatement` 通过门禁，未复核仍 fail。同时补齐 GitHub 发布形态、CI、Docker、30 秒 demo 和完整发布审计。
+把 v0.3.0 的审计链与封印，和 AUTO-DEV 的 41 项工程加固合并成一个可发布版本：254 项测试、14 步门禁、8 个只读工具；旧审计日志不重写，新记录同时兼容 `prev_hash/record_hash` 与 `seq/prev/hash` 两套校验。
 
-## 变更
+## 为什么发布
 
-- **门禁**
-  - 新增 `src/fin_evidence/review.py`，从 `data/material_review.json` 读取已复核例外。
-  - `restatement_material` + 已复核：数据集记 `pass_with_restatement`。
-  - 未复核 material：仍 `fail`；`verified_isolated` 始终 `fail`。
-  - 原始 `structured.json` / `sina.json` 中的 `quality=fail` 保留为审计信号；工具层返回 `warning + reviewed_restatement`。
-- **数据**
-  - 10 条重大追溯 10/10 确认真实追溯、0 条抽取错误。
-  - 原始 `as_reported` 与后发 `restated_comparative` 并列保存，不覆盖。
-- **工具**
-  - `verify_fact` 新增 `restatement_match`：声称值匹配后发重述值时返回 warning，而不是误报 fail。
-  - `fin-evidence demo`：30 秒终端演示，不需要 PDF。
-- **发布工程**
-  - GitHub Actions CI（Python 3.10/3.11/3.12，52 项测试 + MCP stdio 冒烟）。
-  - Release workflow：tag `v*` 时构建 wheel/sdist 并附加到 Release。
-  - Dockerfile / `.vscode/mcp.json` / Claude Desktop 示例配置。
-  - wheel 内置 2 家公司 / 6 个数据集的离线 demo 数据。
-  - README 首屏加入 demo GIF、badges、快速开始、范围与限制；新增 English README。
-  - SECURITY / CONTRIBUTING / DATA_SOURCES / THIRD_PARTY_LICENSES。
+v0.3.0 已经能回答“证据有没有被改过”，但两条开发线此前是分叉的：一条补审计链与封印，另一条补版本、依赖、文档、证据源与错误码门禁。只发布其中一条，都会丢掉另一条已经验证过的能力。本版本先把它们合并，再用完整门禁确认没有回退。
+
+## 合并内容
+
+- **审计链与封印**
+  - 保留 `hashchain.py` 的 `seq/prev/hash` 链、`data/_chain/seal.json`、数据集指纹与可选 HMAC。
+  - `store.append_audit()` 写出的每条记录同时带 `prev_hash/record_hash` 和 `seq/prev/hash`：旧版 `audit verify` 仍能校验，新版 `chain status` 也能继续追加与封印。
+  - 旧日志作为 legacy 前缀保留，不重写历史；`chain status` 会单独锚定旧前缀摘要。
+- **工具与文档**
+  - `get_chain_status` 成为第 8 个只读工具；工具 schema 快照、README 工具表、MCP stdio 冒烟与 wheel 冒烟统一为 8 个工具。
+  - 版本号统一为 `0.3.1`：`pyproject.toml`、包版本、CHANGELOG、Release Notes 与 README 发布链接由 `scripts/check_version_consistency.py` 校验。
+  - README / README.en 恢复完整发布结构，并保留 14 步门禁、故障排查、维护与数据更新入口。
+- **门禁与工程加固**
+  - 14 步 `scripts/verify_all.py`：门禁清单、版本一致性、编译、254 项测试、数据审计 warning 基线、20 条证据验收、证据原文全量复核、核心证据基准、审计链、报告一致性、工具 schema、MCP stdio 冒烟、文档与依赖许可证、错误码目录。
+  - `scripts/check_dependency_licenses.py` 校验运行时直接依赖与 `THIRD_PARTY_LICENSES.md` 一致。
+  - 证据源复核覆盖 2,016 facts / 8,352 rows，失败数为 0；核心基准 12/12 通过，覆盖 7 个证据工具与 4 类拒答。
+- **数据与合规**
+  - 60 个数据集、20 家非金融 A 股公司、2,016 facts、8,352 rows；240/240 硬勾稽通过；数据审计 0 error / 75 known warning。
+  - 结构化源仍只作覆盖层，不冒充 verified；没有页码证据的指标保持 warning。
+  - 发布包不包含 `data/raw/` PDF、`data/audit.jsonl` 或任何密钥。
 
 ## 验收
 
 | 项目 | 结果 |
-|---|---:|
-| 数据集 / 公司 | 60 / 20 |
-| facts / rows | 2,016 / 8,352 |
-| 数据审计 | 0 error / 75 warning |
-| material failure | 0 |
-| 已复核 material | 10 |
-| 验收 | `acceptance=true` |
-| 三源门禁 | pass 55 + pass_with_restatement 5 |
-| 测试 | 52 / 52 |
-| GitHub Actions CI | Python 3.10 / 3.11 / 3.12 全部通过 |
-| MCP stdio 冒烟 | 7 tools；证据与重述核对通过 |
+|---|---|
+| 测试 | 254 / 254 通过 |
+| 门禁 | 14 / 14 步通过 |
+| 数据审计 | 0 error / 75 warning（warning baseline 75 known / 0 resolved） |
+| 20 条随机证据 | 20 / 20 命中，`acceptance=true` |
+| 证据源全量复核 | 2,016 facts / 8,352 rows，0 failures |
+| 核心证据基准 | 12 / 12 通过 |
+| 审计链 | `audit_chain status=pass`；旧格式前缀不重写 |
+| 文档与许可证 | 19 个 Markdown、39 个代码块、44 条命令、依赖许可证覆盖全部 PASS |
+| 错误码 | 20 / 20 一致 |
 
-## 资产
+## 边界
 
-- `cn_fin_evidence-0.2.4-py3-none-any.whl`：Python wheel，内置 demo 数据。
-- `cn_fin_evidence-0.2.4.tar.gz`：源码分发包。
-- `cn-fin-evidence-mcp-v0.2.4-60datasets-with-pdf.zip`：完整数据 + 60 份 PDF。
-- `cn-fin-evidence-mcp-v0.2.4-source.zip`：不含 `data/raw` 的源码包。
-- `RELEASE_AUDIT.md` / `release_audit.json`：完整发布审计报告与机器可读结果。
-- `SHA256SUMS`：本地包结构的校验和。
-- `SHA256SUMS.github`：按 GitHub Release 平铺文件名编写的校验和，下载后可直接 `sha256sum -c`。
+- 不防“建封印前已经改过”的数据；封印只锚定建立封印时的状态。
+- 不防有写权限者在封印后改数据并重建封印；需要把 `seal.json` 同步到外部，或启用 HMAC。
+- `chain status` 不替代外部时间戳、透明日志或第三方托管；这些仍是后续路线。
+- 结构化源没有页码，不能作为 verified 证据；只能用于覆盖层与交叉核对。
 
-## 已知限制
+## 升级
 
-- 只覆盖 20 家非金融 A 股公司、2023–2025 年；银行/保险/券商未纳入。
-- 75 条 warning 仍保留：54 条现金口径差异，21 条结构化指标无 verified 交叉核对。
-- 600690/2023 现金净增加额披露颗粒度有限；601088/2025 六项后发证据来自 2026 年三季报比较数，不是 2025 年报页码。
-- PDF 解析依赖 PyMuPDF（AGPL-3.0 或商业许可）；闭源商业分发需单独处理。
-- Dockerfile 已提供，但本次构建环境没有 Docker daemon，未实际构建镜像。
-- 已发布到 GitHub `feng01120/cn-fin-evidence-mcp`；`v0.2.4` Release 含 wheel、sdist、完整离线包、源码包与审计报告。
+```bash
+pip install -e .
+fin-evidence --data data chain status
+fin-evidence --data data audit verify --path data/audit.jsonl --allow-legacy
+python3 scripts/verify_all.py
+```
+
+旧审计日志不需要迁移；新记录会同时写入两套链字段。首次升级后建议执行一次 `chain seal`，把当前 head、旧前缀摘要与 60 份数据集指纹写入 `data/_chain/seal.json`。

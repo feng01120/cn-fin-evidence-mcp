@@ -6,7 +6,6 @@ import json
 import os
 import re
 import threading
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -470,22 +469,19 @@ def _last_audit_hash(path: Path) -> str:
     return AUDIT_GENESIS
 
 
-def append_audit(base: Path, record: Dict[str, Any]) -> None:
-    """写入固定字段审计记录，并串到上一条的 record_hash 上。"""
+def append_audit(base: Path, record: Dict[str, Any]) -> Dict[str, Any]:
+    """写入固定字段审计记录，并同时串到旧版 record_hash 链与 v0.3 链上。"""
     unexpected = sorted(set(record) - {'tool', 'args', 'status'})
     if unexpected:
         raise ValueError('audit record fields not allowed: %s' % ', '.join(unexpected))
     base = Path(base)
     base.mkdir(parents=True, exist_ok=True)
     path = base / 'audit.jsonl'
+    payload = {
+        'tool': str(record.get('tool') or '')[:AUDIT_TEXT_LIMIT],
+        'args': summarize_audit_args(record.get('args') or {}),
+        'status': str(record.get('status') or '')[:AUDIT_TEXT_LIMIT],
+    }
     with _AUDIT_LOCK:
-        item = {
-            'time': datetime.now().astimezone().isoformat(timespec='seconds'),
-            'tool': str(record.get('tool') or '')[:AUDIT_TEXT_LIMIT],
-            'args': summarize_audit_args(record.get('args') or {}),
-            'status': str(record.get('status') or '')[:AUDIT_TEXT_LIMIT],
-            'prev_hash': _last_audit_hash(path),
-        }
-        item['record_hash'] = audit_record_hash(item)
-        with path.open('a', encoding='utf-8') as f:
-            f.write(json.dumps(item, ensure_ascii=False) + '\n')
+        from . import hashchain
+        return hashchain.append(path, payload, compat_prev=_last_audit_hash(path))

@@ -31,7 +31,7 @@ class TestCheckToolSchema(unittest.TestCase):
         self.assertEqual(code, 0, output)
         self.assertIn('"status": "pass"', output)
         actual = check_tool_schema.collect_tools()
-        self.assertEqual(len(actual), 7)
+        self.assertEqual(len(actual), 8)
         self.assertEqual([tool['name'] for tool in actual],
                          sorted(tool['name'] for tool in actual))
 

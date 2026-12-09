@@ -25,7 +25,7 @@ from fin_evidence.server import mcp  # noqa: E402
 from fin_evidence import __version__  # noqa: E402
 
 DEFAULT_SNAPSHOT = ROOT / 'docs' / 'tool_schema.json'
-EXPECTED_TOOL_COUNT = 7
+EXPECTED_TOOL_COUNT = 8
 SNAPSHOT_VERSION = 1
 TOOL_FIELDS = ('name', 'description', 'input_schema', 'output_schema')
 
@@ -41,7 +41,7 @@ def canonical_tool(tool: Any) -> Dict[str, Any]:
 
 
 def collect_tools() -> List[Dict[str, Any]]:
-    """读取当前运行中的 7 个工具 schema，按工具名排序。"""
+    """读取当前运行中的 8 个工具 schema，按工具名排序。"""
     tools = asyncio.run(mcp.list_tools())
     return sorted((canonical_tool(tool) for tool in tools), key=lambda item: item['name'])
 

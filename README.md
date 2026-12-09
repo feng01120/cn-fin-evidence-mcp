@@ -3,10 +3,12 @@
 [English](README.en.md) | 简体中文
 
 > A 股财报证据链 MCP：**每个返回给 AI 的数字，都能回到年报页码；回不去的，拒答。**
+>
+> v0.3 起再加一道：**证据被改过一个数字，`chain status` 会说清是第几条审计、哪一份数据集。**
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-231%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-254%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -42,7 +44,7 @@ fin-evidence --data data demo
 
 `cn-fin-evidence-mcp` 把这些变成结构化字段，而不是提示词里的“请不要编造”。
 
-## 现在能做什么（v0.2.4 试点）
+## 现在能做什么（v0.3.1 试点）
 
 | 能力 | 状态 |
 |---|---|
@@ -62,8 +64,38 @@ fin-evidence --data data demo
 | 示例数据 | 20 家非金融公司 × 2023–2025 年，60 个数据集（2,016 facts / 8,352 rows） |
 | 指标覆盖 | 34 个指标定义（31 个必需）、9 个比率 |
 | 当前验收 | 随机 20 条证据 20/20 命中；行级审计 0 error / 75 warning；`acceptance=true` |
-| 核心证据基准 | 12 个固定案例覆盖 7 个工具、4 类拒答、1 条已复核重述与 1 条 structured 无页码 |
-| 单元/契约测试 | 231 / 231 通过 |
+| 核心证据基准 | 12 个固定案例覆盖 7 个证据工具、4 类拒答、1 条已复核重述与 1 条 structured 无页码 |
+| 审计链 | 每次工具调用上链（`seq/prev/hash`），断链能定位到第几条与原因 |
+| 封印 | `chain seal` 锚定 head、条目数与 60 份数据集指纹；重写、回滚、改事实均可检出 |
+| 单元/契约测试 | 254 / 254 通过（含 23 项审计链契约测试） |
+
+## 证据被改过？审计链与封印（v0.3.0）
+
+页码证据是存在本机 JSON 里的。把 `facts.json` 的 `value` 改掉、`page` 留着，工具照样会带着
+“第 56 页”把假数字返回给 AI——**证据链变伪证链，而调用方看不出来**。v0.3.0 挡这一层：
+
+```
+entry_n.hash = H( entry_{n-1}.hash ‖ canonical(payload) )   # 每次工具调用都上链
+seal.json:    entries / head / 每份数据集的指纹            # 链外锚点
+```
+
+| 你干了什么 | `chain status` 怎么说 |
+|---|---|
+| 改了一条审计记录 | `hash_mismatch`，并指出第几条 |
+| 删掉链中间一条 | `seq_gap` |
+| 改了一个数字 / 页码 / 片段 / bbox / 来源 PDF 摘要 | `dataset_changed`，列出数据集路径 |
+| 删掉封印之后的尾部记录 | `entries_rolled_back` |
+| 无密钥时从头重写整条链 | `seal_head_mismatch`（链自洽，但封印对不上） |
+| 改 v0.2.x 留下的旧格式前缀 | `legacy_tampered` |
+
+```bash
+fin-evidence --data data chain seal      # 构建/导入数据后建封印
+fin-evidence --data data chain status    # 体检：链 + 封印 + 数据集指纹
+export FIN_EVIDENCE_CHAIN_KEY='…'        # 可选：升级为 HMAC，没有口令就无法重算链
+```
+
+MCP 侧对应只读工具 `get_chain_status()`，返回 `overall`（`pass / unsealed / empty / key_missing / fail`）、
+`reasons` 与 `datasets_changed`。设计细节与边界见 [docs/CHAIN.md](docs/CHAIN.md)。
 
 ## 当前验收结果（可复跑）
 
@@ -73,7 +105,7 @@ fin-evidence --data data demo
 python3 scripts/verify_all.py
 ```
 
-依次运行门禁命令清单一致性、版本一致性、编译检查、231 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、证据原文全量复核、核心证据黄金基准集、审计日志哈希链、审计/验收/重建报告一致性、工具 schema 快照、MCP stdio 冒烟、文档检查（含依赖许可证清单）与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
+依次运行门禁命令清单一致性、版本一致性、编译检查、254 项单元/契约测试、数据审计（warning 基线）、20 条证据验收、证据原文全量复核、核心证据黄金基准集、审计日志哈希链、审计/验收/重建报告一致性、工具 schema 快照、MCP stdio 冒烟、文档检查（含依赖许可证清单）与错误码目录一致性检查；任一步失败立即非零退出。命令与 AUTO-DEV 夜间门禁一致。
 
 门禁清单一致性检查（AUTO-DEV 运行时比较 `project.json` 的 `required` 与 `verify_all.py` 的 `STEPS` 名称、顺序和数量；独立仓库没有 `project.json` 时安全跳过，不执行任何测试或审计命令）：
 
@@ -101,7 +133,7 @@ python3 scripts/check_evidence_sources.py
 
 报告写入 [`data/evidence_source_report.json`](data/evidence_source_report.json)，只记录相对数据集路径、失败检查和定位，不写绝对路径；检查器只读，不修改 PDF 或数据集 JSON。
 
-核心证据黄金基准集（固定 12 个案例，覆盖 7 个工具、4 类拒答、1 条已复核重述与 1 条 structured 无页码）：
+核心证据黄金基准集（固定 12 个案例，覆盖 7 个证据工具、4 类拒答、1 条已复核重述与 1 条 structured 无页码）：
 
 ```bash
 python3 scripts/run_evidence_benchmark.py
@@ -127,7 +159,7 @@ MCP 客户端配置示例检查（Claude Desktop / VS Code / Cursor 三份示例
 python3 scripts/check_client_examples.py
 ```
 
-公开工具 schema 快照检查（7 个工具的名字、描述、输入/输出 schema）：
+公开工具 schema 快照检查（8 个工具的名字、描述、输入/输出 schema）：
 
 ```bash
 python3 scripts/check_tool_schema.py
@@ -152,7 +184,7 @@ CI 会以 `python3 scripts/check_docs.py --execute` 在临时仓库副本和独�
 
 文档检查同时校验 `.github/ISSUE_TEMPLATE` 的证据争议、安装/客户端模板与 `PULL_REQUEST_TEMPLATE.md`：模板缺失、必填字段或标签漂移、复现命令字段变化、敏感信息提示缺失都会退出 1，并指出文件与字段。
 
-wheel 内置 demo 完整性守卫：构建 wheel，在无仓库 `data/` 的临时 venv 中安装，检查 `material_review.json`、`pip check`、`fin-evidence demo`、已复核重述识别，并通过 stdio 启动 `fin-evidence serve` 校验 7 个工具、包版本与 `data/raw` 零读取：
+wheel 内置 demo 完整性守卫：构建 wheel，在无仓库 `data/` 的临时 venv 中安装，检查 `material_review.json`、`pip check`、`fin-evidence demo`、已复核重述识别，并通过 stdio 启动 `fin-evidence serve` 校验 8 个工具、包版本与 `data/raw` 零读取：
 
 ```bash
 python3 scripts/verify_wheel_demo.py
@@ -237,7 +269,7 @@ Cursor 使用 `examples/cursor-mcp.json`（`mcpServers` 容器，通常复制到
 
 `examples/claude-desktop.json` 与 `examples/cursor-mcp.json` 中的 `/absolute/path/to/cn-fin-evidence-mcp/data` 是文档占位符，复制到客户端配置时替换为本机仓库 `data/` 目录的绝对路径；`.vscode/mcp.json` 的 `${workspaceFolder}/data` 由 VS Code 按当前工作区展开。不要在这三份配置中写入真实密钥或个人路径。可运行 `python3 scripts/check_client_examples.py` 校验 JSON 结构、`--data` 参数与密钥残留。
 
-MCP `initialize` 返回 `serverInfo.name=cn-fin-evidence` 和 `serverInfo.version=0.2.4`，版本与包版本、`pyproject.toml` 同源；客户端不应把 MCP SDK 版本（如 `1.30.0`）当作本服务版本。
+MCP `initialize` 返回 `serverInfo.name=cn-fin-evidence` 和 `serverInfo.version=0.3.1`，版本与包版本、`pyproject.toml` 同源；客户端不应把 MCP SDK 版本（如 `1.30.0`）当作本服务版本。
 
 Docker 镜像定义在 [`Dockerfile`](Dockerfile)，构建与运行命令见 [`docs/DOCKER.md`](docs/DOCKER.md)。
 
@@ -245,6 +277,7 @@ Docker 镜像定义在 [`Dockerfile`](Dockerfile)，构建与运行命令见 [`d
 
 | 工具 | 作用 | 关键约束 |
 |---|---|---|
+| `get_chain_status` | 审计链与封印体检 | 链是否连续、封印是否对得上、哪些数据集在封印后被改动；只读 |
 | `get_evidence` | 按证据编号取六元组 | verified 带页码；structured 明确无页码且 evidence 为空 |
 | `get_quality_report` | 勾稽与质量报告 | pass / warning / fail 计数，附 structured 与第二源状态 |
 | `get_ratio` | 读取比率 | 每个比率带公式、输入值、`value_type=computed` 和证据对象 |
@@ -292,14 +325,14 @@ Docker 镜像定义在 [`Dockerfile`](Dockerfile)，构建与运行命令见 [`d
 
 ## 设计：六层落地情况
 
-| 层 | v0.2.4 做法 | 还没做 |
+| 层 | v0.3.1 做法 | 还没做 |
 |---|---|---|
 | 数据层 | verified PDF + 东方财富 structured 覆盖层 + 新浪交叉核对；`(code, report_date, announce_date)` 主键；披露值/计算值分开 | 母公司报表、TTM、更多独立源 |
 | 溯源层 | 六元组 + 原文片段 + bbox；行级科目也做页内命中；缺证据拒答 | 跨章节正文一致性校验 |
-| 工具层 | 七个只读工具，按报表/维度拆分，双 Schema 结构化 | 批量导出 |
+| 工具层 | 八个只读工具，按报表/维度拆分，双 Schema 结构化 | 批量导出 |
 | 校验层 | 4 项勾稽 + 0 值三分类 + 同比异常 + 科目三重拦截 + 披露日追溯分级 | 行业口径校验、跨章节比对 |
-| 合规层 | 本地审计日志 + SHA-256 哈希链；数据源与授权状态在文档标注 | 外部签名/锚点、权限模型、持牌源适配 |
-| 工程层 | 分页、截断、可组合、231 项契约测试；20 家 × 3 年批量重建；核心证据基准集；CI / Docker / demo | 托管演示 |
+| 合规层 | 本地审计日志 + 双链兼容（`prev_hash/record_hash` 与 `seq/prev/hash`）；`chain seal` 封印 60 份数据集指纹；可选 HMAC 密钥；数据源与授权状态在文档标注 | 权限模型、持牌源适配、外部时间戳 |
+| 工程层 | 分页、截断、可组合、254 项契约测试（含 23 项审计链）；20 家 × 3 年批量重建；核心证据基准集；CI / Docker / demo | 托管演示 |
 
 ## 数据与合规
 
@@ -319,7 +352,7 @@ Docker 镜像定义在 [`Dockerfile`](Dockerfile)，构建与运行命令见 [`d
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
-覆盖：六元组完整性、证据编号唯一、比率数值与证据对象、4 项勾稽、分页、命中/不匹配、未知证据/指标/游标/限流/容差拒答、缺少期初值的降级、复核重述门禁。
+覆盖：六元组完整性、证据编号唯一、比率数值与证据对象、4 项勾稽、分页、命中/不匹配、未知证据/指标/游标/限流/容差拒答、缺少期初值的降级、复核重述门禁；plus 审计链 23 项（确定性序列化、断点定位、删条/换序/坏行、旧格式前缀、HMAC、整链重写、回滚、数据集指纹）。
 
 自检报告与已知边界见 [`docs/AUDIT.md`](docs/AUDIT.md)。数据审计（需要原始 PDF）：
 
@@ -341,10 +374,12 @@ src/fin_evidence/
   subject.py     # 指标/报表/科目三重拦截
   ratios.py      # 比率公式与勾稽
   store.py       # 数据集与审计日志
+  hashchain.py   # 审计链、封印与数据集指纹（v0.3.0 起）
   server.py      # MCP 工具
-  cli.py         # build / inspect / demo / serve
+  cli.py         # build / inspect / demo / chain / serve
   demo.py        # 30 秒演示
 data/            # 已构建的示例数据集（JSON，随仓库）
+data/_chain/     # 封印文件 seal.json（chain seal 生成）
 data/raw/        # 60 份 PDF（约 262MB，不进 git，见 Release）
 scripts/         # 年报下载、数据审计、demo 渲染
 tests/           # 契约测试
@@ -357,7 +392,9 @@ docs/            # 审计、规格、逐项重述审查
 - **v0.2.2（已完成）**：structured 追溯分级、新浪第二源三源比对、抽取锚点/列/单位修复。
 - **v0.2.3（已完成）**：新浪扩展到 34 指标并成为第二 fallback；10 个重大追溯指标升级为 fail；raw PDF 随包。
 - **v0.2.4（已完成）**：10 条重大追溯逐项复核；已复核 material 改记 `pass_with_restatement`，未复核仍 fail；原始两套口径并列保存；GitHub 发布形态、CI、Docker、30 秒 demo。
-- **v0.3**：跨章节一致性、扫描件 OCR、第二源进入覆盖层前的准入规则、审计日志外部签名/锚点；范围、风险与推荐顺序见 [v0.3 选项评估](docs/V0_3_OPTIONS.md)。
+- **v0.3.0（已完成）**：审计日志哈希链与封印——每次工具调用上链（`seq/prev/hash`），断链能定位到第几条与原因；`chain seal` 锚定 head 与 60 份数据集指纹，重写、回滚、改事实均可检出；可选 HMAC 密钥。23 项契约测试。
+- **v0.3.1（已完成）**：合入 AUTO-DEV 41 项工程加固；旧版扁平审计链与新链同行兼容，254 项测试、14 步门禁；依赖许可证、版本一致性、证据源全量复核与文档检查全部接入。
+- **v0.3（进行中）**：跨章节一致性、扫描件 OCR、第二源进入覆盖层前的准入规则、审计日志外部签名/锚点；范围、风险与推荐顺序见 [v0.3 选项评估](docs/V0_3_OPTIONS.md)。
 - **v1.0**：持牌数据源适配、多期对比、行业模板、可复现的评估报告。
 
 ## 维护
@@ -367,7 +404,9 @@ docs/            # 审计、规格、逐项重述审查
 ## 发布
 
 - [变更日志](CHANGELOG.md)
-- [v0.2.4 Release Notes](docs/RELEASE_NOTES.md)
+- [v0.3.1 Release Notes](docs/RELEASE_NOTES.md)
+- [v0.3.0 Release Notes](docs/releases/v0.3.0.md)
+- [v0.2.4 Release Notes](docs/releases/v0.2.4.md)
 - [GitHub 发布清单](docs/GITHUB_RELEASE_CHECKLIST.md)
 - [Launch Kit](docs/LAUNCH_KIT.md)
 

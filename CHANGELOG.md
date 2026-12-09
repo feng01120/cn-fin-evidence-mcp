@@ -2,6 +2,14 @@
 
 本文件记录 `cn-fin-evidence` 的版本变更。版本标题统一为 `## vX.Y.Z - YYYY-MM-DD`，最新版本写在最前；版本号必须与 `pyproject.toml`、`fin_evidence.__version__`、[Release Notes](docs/RELEASE_NOTES.md) 标题和 README 发布链接一致。
 
+## v0.3.1 - 2026-12-09
+
+- 合并 v0.3.0 审计链/封印与 AUTO-DEV 41 项工程加固；两条分叉开发线统一发布。
+- 审计记录同带 `prev_hash/record_hash` 与 `seq/prev/hash`，旧日志不重写，`audit verify` 与 `chain status` 均可校验。
+- `get_chain_status` 成为第 8 个只读工具；schema 快照、README 工具表、MCP 冒烟与 wheel 冒烟同步。
+- 版本、依赖许可证、证据源全量复核、报告一致性、文档、错误码全部接入 14 步门禁。
+- 发布验收：254/254 测试、14/14 门禁、2,016 facts / 8,352 rows、0 error / 75 warning、核心基准 12/12。
+
 ## v0.2.4 - 2026-11-24
 
 - 10 条重大追溯差异逐项复核完毕：10/10 确认真实追溯、0 条抽取错误。

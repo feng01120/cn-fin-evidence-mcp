@@ -5,7 +5,7 @@
 1. README.md / README.en.md 的所有 ```json 代码块能被 json.loads 解析；
 2. 仓库内 Markdown 的相对链接和图片路径都能落到真实文件；
 3. bash 代码块中的脚本路径存在，没有明显的占位符或未知命令；
-4. README.md / README.en.md 的工具表与 docs/tool_schema.json 的 7 个工具
+4. README.md / README.en.md 的工具表与 docs/tool_schema.json 的 8 个工具
    名称、顺序、数量一致，无缺失、多出或重复；
 5. .github/ISSUE_TEMPLATE 与 PULL_REQUEST_TEMPLATE.md 由
    scripts/check_templates.py 校验，避免模板漂移或泄露敏感信息；
@@ -46,7 +46,7 @@ TOOL_SCHEMA = ROOT / 'docs' / 'tool_schema.json'
 TOOL_TABLE_SECTIONS = (('README.md', '工具'), ('README.en.md', 'Tools'))
 TEMPLATE_CHECKER = ROOT / 'scripts' / 'check_templates.py'
 DEPENDENCY_LICENSE_CHECKER = ROOT / 'scripts' / 'check_dependency_licenses.py'
-EXPECTED_TOOL_COUNT = 7
+EXPECTED_TOOL_COUNT = 8
 TOOL_NAME_RE = re.compile(r'`([a-z][a-z0-9_]*)`')
 INIT_REQUEST = json.dumps({
     'jsonrpc': '2.0',

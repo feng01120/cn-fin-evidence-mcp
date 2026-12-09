@@ -158,16 +158,17 @@ class TestToolContracts(unittest.TestCase):
                                                  announce_date='20260417'),
                           'INVALID_ANNOUNCE_DATE')
 
-    def test_all_seven_tools_registered(self):
+    def test_all_eight_tools_registered(self):
         tools = asyncio.run(srv.mcp.list_tools())
         by_name = {t.name: t for t in tools}
         self.assertEqual(set(by_name), {
             'list_companies', 'get_statement', 'get_ratio', 'get_evidence',
             'verify_fact', 'get_source_comparison', 'get_quality_report',
+            'get_chain_status',
         })
         self.assertEqual(by_name['list_companies'].inputSchema['properties'], {})
 
-    def test_all_seven_tools_expose_structured_output_schema(self):
+    def test_all_eight_tools_expose_structured_output_schema(self):
         tools = asyncio.run(srv.mcp.list_tools())
         for tool in tools:
             with self.subTest(tool=tool.name):

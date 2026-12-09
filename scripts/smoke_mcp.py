@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""MCP stdio 冒烟：initialize -> 异常协议边界 -> tools/list -> 7 个工具 -> 非法输入。
+"""MCP stdio 冒烟：initialize -> 异常协议边界 -> tools/list -> 8 个工具 -> 非法输入。
 
 异常协议边界必须先走真实 stdio：
 - 未知 method 必须返回 JSON-RPC error，进程不能崩溃；
@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_TOOLS = (
     'list_companies', 'get_statement', 'get_ratio', 'get_evidence',
     'verify_fact', 'get_source_comparison', 'get_quality_report',
+    'get_chain_status',
 )
 BLOCKS = ('data', 'evidence', 'meta', 'quality')
 TOOL_CALLS = (
@@ -216,8 +217,8 @@ def check_tool_names(names):
     missing = sorted(set(EXPECTED_TOOLS) - set(names))
     extra = sorted(set(names) - set(EXPECTED_TOOLS))
     if missing or extra:
-        raise SmokeError('tools/list', '工具集合不是 7 个：missing=%s extra=%s'
-                         % (missing or '[]', extra or '[]'))
+        raise SmokeError('tools/list', '工具集合不是 %d 个：missing=%s extra=%s'
+                         % (len(EXPECTED_TOOLS), missing or '[]', extra or '[]'))
     return names
 
 

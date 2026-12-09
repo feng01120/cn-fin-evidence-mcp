@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-231%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-254%20passed-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Datasets](https://img.shields.io/badge/datasets-60-blueviolet)
 
@@ -34,11 +34,13 @@ The demo shows the original 2025 total-assets value of China Shenhua (601088), a
 - **Restatement handling**: original `as_reported` and later `restated_comparative` are kept side by side; reviewed material restatements are tagged `pass_with_restatement`, unreviewed ones still fail.
 - **Subject guard**: metric + statement + item alias must agree, or the tool returns `SUBJECT_MISMATCH`.
 - **Hard refusal**: unknown evidence, missing page, path traversal, bad tolerance and mismatched claims return structured errors instead of fabricated numbers.
+- **Audit hash chain + seal (v0.3.0)**: every tool call is chained (`seq/prev/hash`); `chain seal` anchors the head, entry count and a fingerprint per dataset. A changed number, page, snippet, bbox or source-PDF digest is reported as `dataset_changed`; a rolled-back tail as `entries_rolled_back`; a fully rewritten chain as `seal_head_mismatch`. Optional HMAC via `FIN_EVIDENCE_CHAIN_KEY` makes a rewrite impossible without the key.
 
 ## Tools
 
 | Tool | What it does | Key constraints |
 |---|---|---|
+| `get_chain_status` | Audit chain and seal health check | chain continuity, seal match, and datasets changed after sealing; read-only |
 | `get_evidence` | Return the six-tuple for one number | verified includes a page; structured has no page and empty evidence |
 | `get_quality_report` | Reconciliation and quality report | pass / warning / fail counts, with structured and second-source status |
 | `get_ratio` | Read financial ratios | each ratio includes formula, inputs, `value_type=computed` and evidence objects |
@@ -49,12 +51,12 @@ The demo shows the original 2025 total-assets value of China Shenhua (601088), a
 
 The tool names and order above are checked against [`docs/tool_schema.json`](docs/tool_schema.json) by `python3 scripts/check_docs.py`.
 
-## Scope (v0.2.4 pilot)
+## Scope (v0.3.1 pilot)
 
 - 20 non-financial A-share companies, 2023–2025, 60 datasets.
 - 2,016 verified facts, 8,352 statement rows, 34 metric definitions, 9 ratios.
 - Audit result: **0 errors / 75 known warnings**; acceptance `true`.
-- Tests: **231 / 231 passed**.
+- Tests: **254 / 254 passed** (52 original + 23 hash-chain + 179 hardening contract tests).
 - Ten material restatement differences reviewed one by one: **10/10 confirmed true restatements, 0 extraction errors**.
 
 Known warnings: 54 cash-vs-cash-equivalents definition warnings and 21 structured metrics without a verified counterpart. They are disclosed, not silently ignored. `data/audit_warning_baseline.json` stores only their categories and SHA-256 fingerprints; any new warning makes the audit exit 1, while resolved warnings are reported without failing.
@@ -93,7 +95,7 @@ python3 scripts/check_evidence_sources.py
 
 The report lives at [`data/evidence_source_report.json`](data/evidence_source_report.json).
 
-Run the core evidence benchmark (12 fixed cases covering all 7 tools, 4 refusal classes, 1 reviewed restatement and 1 structured metric without page evidence):
+Run the core evidence benchmark (12 fixed cases covering all 7 evidence tools, 4 refusal classes, 1 reviewed restatement and 1 structured metric without page evidence):
 
 ```bash
 python3 scripts/run_evidence_benchmark.py
@@ -113,7 +115,7 @@ Check the three MCP client configuration examples (`mcpServers` / `servers` stru
 python3 scripts/check_client_examples.py
 ```
 
-Check the public tool schema snapshot (names, descriptions, input and output schemas for all 7 tools):
+Check the public tool schema snapshot (names, descriptions, input and output schemas for all 8 tools):
 
 ```bash
 python3 scripts/check_tool_schema.py
@@ -144,7 +146,7 @@ The full catalog of 20 structured error codes, trigger conditions and return sha
 
 Document checks also verify `.github/ISSUE_TEMPLATE` (evidence dispute, installation/client) and `PULL_REQUEST_TEMPLATE.md`; missing files, required-field or label drift, reproduction-command changes, or missing sensitive-data warnings exit 1 with the file and field.
 
-Run the wheel demo guard (builds a wheel, installs it into a temporary venv without the repository `data/`, runs `pip check`, the demo, and a reviewed-restatement `verify_fact`; then starts `fin-evidence serve` over stdio to check seven tools, package version, and zero reads from `data/raw`):
+Run the wheel demo guard (builds a wheel, installs it into a temporary venv without the repository `data/`, runs `pip check`, the demo, and a reviewed-restatement `verify_fact`; then starts `fin-evidence serve` over stdio to check eight tools, package version, and zero reads from `data/raw`):
 
 ```bash
 python3 scripts/verify_wheel_demo.py
@@ -185,7 +187,7 @@ After `pip install -e .`:
 
 VS Code uses `.vscode/mcp.json` with `servers` instead of `mcpServers`. Cursor uses `examples/cursor-mcp.json` with the same `mcpServers` container (typically copied to `~/.cursor/mcp.json`). The `/absolute/path/to/cn-fin-evidence-mcp/data` value in `examples/claude-desktop.json` and `examples/cursor-mcp.json` is a documentation placeholder; replace it with the absolute path to your local `data/` directory. `${workspaceFolder}/data` is expanded by VS Code. Do not put real credentials or personal paths in these three examples. Run `python3 scripts/check_client_examples.py` to check the JSON structure, the `--data` argument and accidental secrets.
 
-MCP `initialize` reports `serverInfo.name=cn-fin-evidence` and `serverInfo.version=0.2.4`, sourced from the package version and `pyproject.toml`; clients should not treat the MCP SDK version (for example `1.30.0`) as the service version.
+MCP `initialize` reports `serverInfo.name=cn-fin-evidence` and `serverInfo.version=0.3.1`, sourced from the package version and `pyproject.toml`; clients should not treat the MCP SDK version (for example `1.30.0`) as the service version.
 
 The Docker image is defined in [`Dockerfile`](Dockerfile); build and run commands live in [`docs/DOCKER.md`](docs/DOCKER.md).
 

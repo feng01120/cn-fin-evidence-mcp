@@ -7,9 +7,12 @@ from pathlib import Path
 from typing import Any, Dict
 
 from .paths import repo_root
-from .store import AUDIT_FIELDS, AUDIT_GENESIS, audit_record_hash
+from .store import AUDIT_GENESIS, audit_record_hash
 
 HASH_RE = re.compile(r'^[0-9a-f]{64}$')
+LOCAL_FIELDS = frozenset({'time', 'tool', 'args', 'status', 'prev_hash', 'record_hash'})
+REMOTE_FIELDS = frozenset({'seq', 'prev', 'hash', 'alg', 'record'})
+ALLOWED_FIELDS = LOCAL_FIELDS | REMOTE_FIELDS
 
 
 def display_path(path: Path) -> str:
@@ -82,8 +85,8 @@ def verify_file(path: Path, allow_legacy: bool = False) -> Dict[str, Any]:
                          missing=[key for key in ('prev_hash', 'record_hash')
                                   if key not in record])
 
-        extras = sorted(set(record) - AUDIT_FIELDS)
-        missing = sorted(AUDIT_FIELDS - set(record))
+        extras = sorted(set(record) - ALLOWED_FIELDS)
+        missing = sorted(LOCAL_FIELDS - set(record))
         if extras or missing:
             return _fail(path, line_no, 'UNEXPECTED_FIELD',
                          extra=extras, missing=missing)

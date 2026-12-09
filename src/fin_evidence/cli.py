@@ -115,6 +115,22 @@ def cmd_audit_verify(args):
     return verify_audit(path, allow_legacy=args.allow_legacy)
 
 
+def cmd_chain(args):
+    """审计链：查看/校验当前状态，或把当前状态封印下来。"""
+    from . import hashchain
+
+    base = Path(args.data)
+    if args.action == 'seal':
+        doc = hashchain.seal(base)
+        print(json.dumps({'sealed': True, 'entries': doc['entries'], 'head': doc['head'],
+                          'datasets': len(doc['datasets']), 'keyed': doc['keyed'],
+                          'sealed_at': doc['sealed_at']}, ensure_ascii=False, indent=2))
+        return 0
+    report = hashchain.status(base)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if report['overall'] in ('pass', 'unsealed', 'empty') else 1
+
+
 def cmd_serve(args):
     data_path = _data_dir(args)
     if not data_path.is_dir():
@@ -163,6 +179,10 @@ def main():
     audit_verify.add_argument('--allow-legacy', action='store_true',
                               help='允许 T21 前无哈希的旧记录作为未校验前缀')
     audit_verify.set_defaults(func=cmd_audit_verify)
+
+    c = sub.add_parser('chain', help='审计链：status 查看/校验，seal 封印当前状态')
+    c.add_argument('action', choices=['status', 'seal'], nargs='?', default='status')
+    c.set_defaults(func=cmd_chain)
 
     s = sub.add_parser('serve', help='启动 MCP Server（stdio）')
     s.set_defaults(func=cmd_serve)

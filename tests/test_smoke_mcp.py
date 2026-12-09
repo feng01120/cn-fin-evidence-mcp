@@ -47,7 +47,7 @@ class TestSmokeMcp(unittest.TestCase):
     def test_tool_set_reports_missing_and_extra_tools(self):
         with self.assertRaises(smoke.SmokeError) as missing:
             smoke.check_tool_names(list(smoke.EXPECTED_TOOLS[:-1]))
-        self.assertIn('get_quality_report', missing.exception.message)
+        self.assertIn(smoke.EXPECTED_TOOLS[-1], missing.exception.message)
         with self.assertRaises(smoke.SmokeError) as extra:
             smoke.check_tool_names(list(smoke.EXPECTED_TOOLS) + ['extra_tool'])
         self.assertIn('extra_tool', extra.exception.message)
