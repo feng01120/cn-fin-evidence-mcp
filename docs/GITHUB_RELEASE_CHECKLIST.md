@@ -1,6 +1,6 @@
 # GitHub 发布清单
 
-当前状态：**v0.3.1 发布候选**。
+当前状态：**v0.3.1 已发布（2026-12-09）**。
 
 - 仓库：https://github.com/feng01120/cn-fin-evidence-mcp
 - Release：https://github.com/feng01120/cn-fin-evidence-mcp/releases/tag/v0.3.1
@@ -23,6 +23,12 @@
 3. 等待 GitHub Actions `release` 构建 wheel/sdist、`twine check` 与安装冒烟，并创建 Release。
 4. 下载 Release 资产，核对 `cn_fin_evidence-0.3.1-py3-none-any.whl` 与 `cn_fin_evidence-0.3.1.tar.gz` 的 SHA-256 与 `twine check`。
 5. 把 `docs/RELEASE_NOTES.md` 作为 Release 说明，确认资产列表与 tag 指向合并提交。
+
+## 发布结果
+
+- `ci` 全矩阵通过：`prepare-data`、`test (3.10/3.11/3.12)`、`docs`、`wheel-demo`、`sdist-demo`。
+- `release` 通过：wheel 199,150 bytes、sdist 216,855 bytes，均通过 `twine check` 与隔离安装冒烟。
+- Release 说明使用 `docs/RELEASE_NOTES.md`，不再是自动生成的空说明。
 
 ## 复现检查
 
