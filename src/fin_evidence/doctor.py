@@ -24,10 +24,8 @@ def _data_source(path: Path) -> str:
 
 
 def _package_version() -> str:
-    try:
-        return importlib.metadata.version('cn-fin-evidence')
-    except importlib.metadata.PackageNotFoundError:
-        return __version__
+    """与 MCP serverInfo 同源，不依赖当前环境里可能过期的 dist-info。"""
+    return __version__
 
 
 def _dependency_versions() -> Dict[str, str]:

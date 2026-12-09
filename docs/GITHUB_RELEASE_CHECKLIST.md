@@ -1,61 +1,49 @@
 # GitHub 发布清单
 
-当前状态：**已发布**。
+当前状态：**v0.3.1 发布候选**。
 
 - 仓库：https://github.com/feng01120/cn-fin-evidence-mcp
-- Release：https://github.com/feng01120/cn-fin-evidence-mcp/releases/tag/v0.2.4
+- Release：https://github.com/feng01120/cn-fin-evidence-mcp/releases/tag/v0.3.1
 - 默认分支：`main`
-- 版本标签：`v0.2.4`，指向 `44beb07`
+- 版本标签：`v0.3.1`
 - 可见性：Public
 
-## 已完成的发布动作
+## 发布前已完成的动作
 
-1. 创建公开仓库并推送 `main`。
-2. 推送 annotated tag `v0.2.4`。
-3. GitHub Actions `ci` 在 Python 3.10 / 3.11 / 3.12 全部通过。
-4. GitHub Actions `release` 构建 wheel/sdist，`twine check` 与安装冒烟通过，并自动创建 Release。
-5. 手动补传完整离线包、源码包、审计报告与校验和。
-6. 用 `SHA256SUMS` 与 `SHA256SUMS.github` 下载后逐项复核，全部一致。
+1. 将 `origin/main` 的 v0.3.0 审计链/封印与本地 41 项 AUTO-DEV 加固合并，解决 README、CLI、store、audit 的双链兼容冲突。
+2. 版本统一为 `0.3.1`，同步 `pyproject.toml`、包版本、CHANGELOG、Release Notes、README 与工具 schema 快照。
+3. 本地 14 步门禁通过：254 项测试、60 数据集、2,016 facts / 8,352 rows、0 error / 75 warning、核心基准 12/12。
+4. wheel 与 sdist 在隔离 venv 中通过：`pip check`、demo、已复核重述识别、8 个工具、`data/raw` 零读取。
+5. 检查 Git 不跟踪 `data/raw/`、`data/audit.jsonl`、密钥或个人路径。
 
-## Release 资产
+## 发布动作
 
-- `cn_fin_evidence-0.2.4-py3-none-any.whl`
-- `cn_fin_evidence-0.2.4.tar.gz`
-- `cn-fin-evidence-mcp-v0.2.4-60datasets-with-pdf.zip`
-- `cn-fin-evidence-mcp-v0.2.4-source.zip`
-- `RELEASE_AUDIT.md`
-- `release_audit.json`
-- `SHA256SUMS`
-- `SHA256SUMS.github`
-
-## 校验 Release 资产
-
-```bash
-python3 scripts/check_release_assets.py
-```
-
-脚本读取 `dist/SHA256SUMS`，按清单中的相对路径逐个核对 SHA-256；缺失、哈希不符或出现当前版本未列入清单的资产时退出 1，并打印相对文件名。默认忽略更早版本的历史构建文件；把 Release 下载到干净目录后可用 `--strict-extra` 要求目录内容与清单严格一致。检查只读，不会修改现有资产。清单包含 `RELEASE_AUDIT.md` 与 `release_audit.json` 时，还会核对两者头部字段、检查项数量和逐项状态，Markdown 缺失或与 JSON 漂移时退出 1 并指出字段。
-
-`python3 scripts/release_audit.py` 会从同一次审计结果同时生成 `dist/release_audit.json` 与 `dist/RELEASE_AUDIT.md`，并更新 `dist/SHA256SUMS`、`dist/SHA256SUMS.github` 中这两个文件的哈希；不要再手工维护 Markdown 快照。
-
-`release_audit.py` 还会核对 `data/evidence_source_report.json` 的 `status`、`failure_count` 与 `datasets` / `facts_checked` / `rows_checked` 计数；报告缺失、未通过或与当前数据漂移时 `local_release_ready=false`。
+1. 推送 `main` 到 `origin/main`。
+2. 推送 annotated tag `v0.3.1`。
+3. 等待 GitHub Actions `release` 构建 wheel/sdist、`twine check` 与安装冒烟，并创建 Release。
+4. 下载 Release 资产，核对 `cn_fin_evidence-0.3.1-py3-none-any.whl` 与 `cn_fin_evidence-0.3.1.tar.gz` 的 SHA-256 与 `twine check`。
+5. 把 `docs/RELEASE_NOTES.md` 作为 Release 说明，确认资产列表与 tag 指向合并提交。
 
 ## 复现检查
 
 ```bash
-PYTHONPATH=src python -m unittest discover -s tests -v
-PYTHONPATH=src python scripts/audit_data.py
-PYTHONPATH=src python scripts/accept_20.py
-python scripts/check_evidence_sources.py
-PYTHONPATH=src python scripts/smoke_mcp.py
-python scripts/release_audit.py
+python3 scripts/verify_all.py
+python3 scripts/verify_wheel_demo.py
+python3 scripts/verify_sdist_demo.py
 ```
+
+## Release 资产
+
+- `cn_fin_evidence-0.3.1-py3-none-any.whl`
+- `cn_fin_evidence-0.3.1.tar.gz`
+
+v0.3.0 的审计链 Release 资产单独保留在 `v0.3.0` tag；v0.3.1 不重复上传 60 份 PDF 离线包，仓库 `data/` 已包含全部 JSON 数据集。
 
 ## 发布后
 
-- README badge 已指向本仓库。
+- README badge 指向本仓库。
 - 监控 Issue 中关于数据口径、安装失败、MCP 客户端兼容和 AGPL 的提问。
-- 先不要批量开 `good first issue`，等外部用户跑通后再收口。
+- 把 `docs/CHAIN.md` 的双链兼容说明作为升级提示。
 
 ## 不要做
 

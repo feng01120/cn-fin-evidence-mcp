@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from fin_evidence.cli import main
 from fin_evidence.doctor import build_report
+from fin_evidence import __version__ as PACKAGE_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data'
@@ -47,7 +48,7 @@ class TestDoctorCli(unittest.TestCase):
         data = report['data']
         self.assertTrue(Path(data['data_dir']).is_dir())
         self.assertTrue(data['python_version'])
-        self.assertEqual(data['package_version'], '0.2.4')
+        self.assertEqual(data['package_version'], PACKAGE_VERSION)
         self.assertEqual(data['data_source'], 'repo')
         self.assertEqual(data['datasets'], 60)
         self.assertEqual(data['pdfs'], 60)

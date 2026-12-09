@@ -93,6 +93,15 @@ get_chain_status() -> data/evidence/meta/quality 四区块
   data.anchor.datasets_changed: [...]
 ```
 
+## v0.3.1 的双链兼容
+
+v0.3.1 合入旧版 `prev_hash/record_hash` 审计链后，`store.append_audit()` 写出的每条记录会同时带两套字段：
+
+- `prev_hash` / `record_hash`：旧版 `fin-evidence audit verify` 使用；
+- `seq` / `prev` / `hash` / `record`：v0.3.0 的 `chain status` 与 `seal` 使用。
+
+旧日志不重写，作为 legacy 前缀单独锚定；新记录从 `seq=1` 开始继续追加。这样升级后不需要迁移历史审计文件，旧校验器与新封印可以并存。`hashchain.append()` 直接调用时也会补写兼容字段。
+
 ## 状态语义
 
 | overall | 含义 |
