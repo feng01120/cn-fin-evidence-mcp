@@ -2,9 +2,9 @@
 
 [English](README.en.md) | 简体中文
 
-> A 股财报证据链 MCP：**每个返回给 AI 的数字，都能回到年报页码；回不去的，拒答。**
->
-> v0.3 起再加一道：**证据被改过一个数字，`chain status` 会说清是第几条审计、哪一份数据集。**
+A 股财报证据链 MCP 服务：返回给 AI 的每个数字都能追溯到年报页码和原文片段，查不到就拒答。
+
+从 v0.3 起还增加了审计链与封印：证据被改过哪怕一个数字，`chain status` 都能指出是第几条审计记录、哪一份数据集。
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
@@ -14,9 +14,9 @@
 
 ![demo](docs/demo.gif)
 
-不是“把三表塞进向量库”的财报问答。这个项目只有一条硬规则：
+这个项目不把三张报表塞进向量库做问答，只把每个数字做成可回查年报页码的证据。规则只有一条：
 
-> 找不到页码与原文片段，就不返回这个数字。
+> 找不到页码和原文片段，就不返回这个数字。
 
 ## 30 秒跑起来
 

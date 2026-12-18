@@ -1,6 +1,8 @@
 # cn-fin-evidence-mcp
 
-> An A-share financial-statement evidence MCP: **every number returned to an AI can be traced back to an annual-report page; otherwise it is refused.**
+An MCP server for A-share financial-statement evidence: every number returned to an AI can be traced back to an annual-report page and a verbatim snippet; otherwise it is refused.
+
+Since v0.3 there is also an audit hash chain and a seal: if a single digit in the evidence is changed, `chain status` reports which audit entry and which dataset were affected.
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 [![CI](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/feng01120/cn-fin-evidence-mcp/actions/workflows/ci.yml)
@@ -10,7 +12,7 @@
 
 ![demo](docs/demo.gif)
 
-This is not another “chat with three financial statements” wrapper. The hard rule is:
+This project does not put the three financial statements into a vector store for free-form Q&A. It turns each number into evidence that can be checked against the report, and follows one rule:
 
 > No page number and no verbatim snippet means no number.
 
